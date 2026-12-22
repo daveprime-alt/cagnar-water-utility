@@ -6,10 +6,10 @@ Review date: 2026-12-22
 
 | # | Severity | File | Lines | Vulnerability | Confidence | Status |
 |---|----------|------|-------|---------------|------------|--------|
-| 1 | 🟠 HIGH | backend/src/controllers/authController.js; backend/src/controllers/adminUserController.js | 29-40, 54-60, 100-105 | Predictable phone-number temporary passwords | 10/10 | Remediated |
-| 2 | 🟡 MEDIUM | backend/src/controllers/webhookController.js; backend/src/routes/mpesaRoutes.js | 20-61, 112-150, route 6 | Unauthenticated M-Pesa callbacks | 8/10 | Remediated |
-| 3 | 🟡 MEDIUM | backend/src/middleware/authGuard.js; backend/src/utils/auth.js | 24-39, 4-18 | Existing JWTs survive password changes and resets | 9/10 | Remediated |
-| 4 | 🟡 MEDIUM | backend/package.json; backend/src/utils/customerImport.js | 40, 1, 42-60 | Vulnerable spreadsheet parser dependency | 8/10 | Remediated |
+| 1 |  HIGH | backend/src/controllers/authController.js; backend/src/controllers/adminUserController.js | 29-40, 54-60, 100-105 | Predictable phone-number temporary passwords | 10/10 | Remediated |
+| 2 |  MEDIUM | backend/src/controllers/webhookController.js; backend/src/routes/mpesaRoutes.js | 20-61, 112-150, route 6 | Unauthenticated M-Pesa callbacks | 8/10 | Remediated |
+| 3 |  MEDIUM | backend/src/middleware/authGuard.js; backend/src/utils/auth.js | 24-39, 4-18 | Existing JWTs survive password changes and resets | 9/10 | Remediated |
+| 4 |  MEDIUM | backend/package.json; backend/src/utils/customerImport.js | 40, 1, 42-60 | Vulnerable spreadsheet parser dependency | 8/10 | Remediated |
 
 ## Remediation details
 
