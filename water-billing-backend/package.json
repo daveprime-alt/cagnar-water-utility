@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "node --test",
+    "dev": "node --watch index.js",
     "generate:client": "node scripts/generate-prisma-client.js",
     "start": "node index.js",
     "db:bootstrap-admin": "node scripts/bootstrap-admin.js",

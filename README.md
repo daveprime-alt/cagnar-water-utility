@@ -2,6 +2,18 @@
 
 The Railway deployment is a single Node.js service built from the repository root. Its Docker image builds the React frontend and runs the Express API, which serves both the API and the frontend. A separate Railway PostgreSQL service stores application data.
 
+## Local development
+
+Install each application's dependencies once, configure the backend's ignored `.env` file, and start both apps from the repository root:
+
+```bash
+npm --prefix water-billing-backend ci
+npm --prefix water-billing-frontend ci
+npm run dev
+```
+
+The frontend runs at the Vite URL (normally `http://localhost:5173`) and the API at `http://localhost:4000`. The backend watches for file changes; Vite provides frontend hot reload. PostgreSQL must be running and configured in `water-billing-backend/.env`.
+
 ## Deploy to Railway
 
 ### Dashboard setup
