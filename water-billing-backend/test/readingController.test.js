@@ -195,6 +195,77 @@ test("readers cannot correct a reading from a previous billing month", async () 
     assert.equal(updateCalled, false);
 });
 
+test("admin correction preserves an existing payment credit", async () => {
+    const invoice = {
+        id: "invoice-1",
+        currentBillCents: 348000,
+        openingReceivableCents: 0,
+        paymentCreditsCents: 4000,
+        kplcAdjustmentCents: 0,
+        closingReceivableCents: 344000,
+        unitRateCents: 11600,
+        status: "UNPAID",
+        billingMonth: "2026-10",
+    };
+    const reading = {
+        id: "reading-1",
+        customerId: "consumer-1",
+        readerId: "reader-1",
+        dateRead: new Date("2026-10-26T08:30:00.000Z"),
+        previousReading: 100,
+        currentReading: 145,
+        unitsConsumed: 45,
+        isRollover: false,
+        invoice,
+    };
+    let invoiceUpdate;
+    const prisma = {
+        meterReading: {
+            async findUnique() {
+                return { customerId: "consumer-1" };
+            },
+        },
+        async $transaction(work) {
+            return work({
+                async $queryRaw() {},
+                meterReading: {
+                    async findMany() {
+                        return [reading];
+                    },
+                    async update({ data }) {
+                        Object.assign(reading, data);
+                        return structuredClone(reading);
+                    },
+                },
+                invoice: {
+                    async update({ data }) {
+                        invoiceUpdate = data;
+                        Object.assign(invoice, data);
+                        return invoice;
+                    },
+                },
+                user: {
+                    async findUnique() {
+                        return { firstName: "Amina", phoneNumber: null };
+                    },
+                },
+            });
+        },
+    };
+    const res = createResponse();
+    await createUpdateReadingHandler(prisma, () => NOW)(
+        {
+            params: { id: reading.id },
+            body: { currentReading: 150 },
+            user: { id: "admin-1", role: "ADMIN" },
+        },
+        res,
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(invoiceUpdate.paymentCreditsCents, 4000);
+    assert.equal(invoiceUpdate.closingReceivableCents, 150 * 11600 - 4000);
+});
+
 test("readers can correct their own reading from the current billing month", async () => {
     const currentReading = {
         id: "reading-2",

@@ -39,7 +39,9 @@ test("CORS allows configured origins and handles preflight requests", async () =
 
             test("M-Pesa callback authentication rejects missing or incorrect secrets", async () => {
                 const originalSecret = process.env.MPESA_CALLBACK_SECRET;
+                const originalEnabled = process.env.MPESA_ENABLED;
                 process.env.MPESA_CALLBACK_SECRET = "test-mpesa-secret";
+                process.env.MPESA_ENABLED = "true";
 
                 try {
                     const app = express();
@@ -64,6 +66,8 @@ test("CORS allows configured origins and handles preflight requests", async () =
                 } finally {
                     if (originalSecret === undefined) delete process.env.MPESA_CALLBACK_SECRET;
                     else process.env.MPESA_CALLBACK_SECRET = originalSecret;
+                    if (originalEnabled === undefined) delete process.env.MPESA_ENABLED;
+                    else process.env.MPESA_ENABLED = originalEnabled;
                 }
             });
             assert.equal(allowed.headers.get("access-control-allow-origin"), "https://billing.example.com");

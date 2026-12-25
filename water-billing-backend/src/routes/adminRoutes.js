@@ -14,6 +14,15 @@ import {
     updateUserPhone,
 } from "../controllers/adminUserController.js";
 import { smsAdminController } from "../controllers/smsAdminController.js";
+import {
+    createRecordManualPaymentHandler,
+} from "../controllers/paymentController.js";
+import { createReversePaymentHandler } from "../controllers/paymentReversalController.js";
+import {
+    createConfirmPendingMpesaHandler,
+    createGetInvoicePaymentHistoryHandler,
+    createReleasePendingMpesaHandler,
+} from "../controllers/paymentAdminController.js";
 
 const router = express.Router();
 
@@ -27,6 +36,41 @@ router.post(
 );
 
 router.post("/users", authenticateJWT, requirePasswordChangeComplete, requireRole(["ADMIN"]), createAdminUser);
+router.post(
+    "/invoices/:id/payments",
+    authenticateJWT,
+    requirePasswordChangeComplete,
+    requireRole(["ADMIN"]),
+    createRecordManualPaymentHandler(),
+);
+router.get(
+    "/invoices/:id/payments",
+    authenticateJWT,
+    requirePasswordChangeComplete,
+    requireRole(["ADMIN"]),
+    createGetInvoicePaymentHistoryHandler(),
+);
+router.post(
+    "/payments/:paymentId/reverse",
+    authenticateJWT,
+    requirePasswordChangeComplete,
+    requireRole(["ADMIN"]),
+    createReversePaymentHandler(),
+);
+router.post(
+    "/invoices/:id/mpesa/release",
+    authenticateJWT,
+    requirePasswordChangeComplete,
+    requireRole(["ADMIN"]),
+    createReleasePendingMpesaHandler(),
+);
+router.post(
+    "/invoices/:id/mpesa/confirm",
+    authenticateJWT,
+    requirePasswordChangeComplete,
+    requireRole(["ADMIN"]),
+    createConfirmPendingMpesaHandler(),
+);
 router.delete("/users/:id", authenticateJWT, requirePasswordChangeComplete, requireRole(["ADMIN"]), deleteAdminManagedUser);
 router.delete("/users/:id/phone", authenticateJWT, requirePasswordChangeComplete, requireRole(["ADMIN"]), removeUserPhone);
 router.post("/users/:id/reset-password", authenticateJWT, requirePasswordChangeComplete, requireRole(["ADMIN"]), resetUserPassword);

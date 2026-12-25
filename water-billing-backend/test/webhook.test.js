@@ -68,6 +68,10 @@ function createFakePrisma({
             },
         },
         invoice: {
+            async update({ where, data }) {
+                if (state.invoice.id === where.id) Object.assign(state.invoice, data);
+                return structuredClone(state.invoice);
+            },
             async updateMany({ where, data }) {
                 if (failInvoiceUpdate) throw new Error("Simulated invoice write failure.");
                 if (
@@ -154,10 +158,18 @@ function makeCallback({
 
 async function sendCallback(prisma, body) {
     const response = createResponse();
-    const handler = createMpesaCallbackHandler(prisma);
+    const handler = createMpesaCallbackHandler(prisma, { MPESA_ENABLED: "true" });
     await handler({ body }, response);
     return response;
 }
+
+test("M-Pesa callbacks are disabled when MPESA_ENABLED is absent", async () => {
+    const response = createResponse();
+    const handler = createMpesaCallbackHandler({}, {});
+    await handler({ body: makeCallback() }, response);
+    assert.equal(response.statusCode, 503);
+    assert.match(response.body.ResultDesc, /disabled/i);
+});
 
 test("rejects malformed callback payloads before database access", async () => {
     let databaseCalled = false;

@@ -62,6 +62,7 @@ function createPrisma() {
 }
 
 const configuration = {
+    MPESA_ENABLED: "true",
     MPESA_ENV: "sandbox",
     MPESA_BUSINESS_SHORTCODE: "123456",
     MPESA_PASSKEY: "test-passkey",
@@ -73,6 +74,28 @@ const request = {
     user: { id: "consumer-1", role: "CONSUMER" },
     body: { phoneNumber: "0712345678" },
 };
+
+test("M-Pesa STK Push is disabled when MPESA_ENABLED is absent", async () => {
+    const prisma = createPrisma();
+    let providerCalled = false;
+    const handler = createInitiateMpesaPaymentHandler({
+        prismaClient: prisma,
+        configuration: {},
+        httpClient: {
+            async post() {
+                providerCalled = true;
+            },
+        },
+    });
+    const res = response();
+
+    await handler(request, res);
+
+    assert.equal(res.statusCode, 503);
+    assert.match(res.body.error, /disabled/i);
+    assert.equal(providerCalled, false);
+    assert.equal(prisma.state.reservations, 0);
+});
 
 test("only one concurrent STK request can reserve an unpaid invoice", async () => {
     const prisma = createPrisma();

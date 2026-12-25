@@ -4,7 +4,7 @@ This frontend calls the existing Express API only. It never connects directly to
 
 ## Configuration and request conventions
 
-- In production, the frontend uses same-origin API paths. Vercel rewrites `/api/*` and `/health` to the deployed API origin, avoiding browser CORS restrictions.
+- In production, the frontend uses same-origin API paths served by the Express app alongside the built frontend; no hosting-provider proxy is required.
 - During local development, `VITE_API_BASE_URL` sets the API origin and defaults to `http://localhost:4000`; direct calls to a remote API require its `CORS_ORIGINS` to allow the Vite origin.
 - JSON requests send `Accept: application/json` and `Content-Type: application/json`. Protected requests include `Authorization: Bearer <token>`.
 - API requests time out after 20 seconds. A timed-out request shows a clear error and can be submitted again manually; credentials are never retried automatically.

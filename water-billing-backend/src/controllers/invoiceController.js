@@ -37,9 +37,41 @@ export const getAllInvoices = async (_req, res) => {
                         },
                     },
                 },
+                payments: {
+                    include: {
+                        reversal: true,
+                        recordedBy: {
+                            select: { id: true, firstName: true, lastName: true },
+                        },
+                    },
+                    orderBy: { paidAt: "asc" },
+                },
+                deficitApplications: {
+                    include: { deficit: true },
+                },
             },
         });
-        return res.status(200).json(invoices);
+        return res.status(200).json(invoices.map((invoice) => {
+            const activePayments = invoice.payments.filter((payment) => !payment.reversal);
+            const amountPaidCents = activePayments.reduce(
+                (sum, payment) => sum + payment.amountCents,
+                0,
+            );
+            return {
+                ...invoice,
+                amountPaidCents: invoice.status === "PAID"
+                    && activePayments.length === 0
+                    && invoice.payments.length === 0
+                    ? null
+                    : amountPaidCents,
+                balanceCents: invoice.closingReceivableCents,
+                legacyPaidDetails: invoice.status === "PAID"
+                    && activePayments.length === 0
+                    && invoice.payments.length === 0
+                    ? "Existing PAID invoice with no known payment or M-Pesa receipt."
+                    : null,
+            };
+        }));
     } catch (error) {
         console.error("Error in getAllInvoices:", error);
         return res.status(500).json({ error: "Failed to retrieve master invoice tracking lists." });
@@ -52,12 +84,28 @@ export function createGetCustomerInvoicesHandler(prismaClient = prisma) {
             const invoices = await prismaClient.invoice.findMany({
                 where: { reading: { customerId: req.user.id } },
                 orderBy: { createdAt: "desc" },
-                include: { reading: { select: { unitsConsumed: true } } },
+                include: {
+                    reading: { select: { unitsConsumed: true } },
+                    payments: { include: { reversal: true }, orderBy: { paidAt: "asc" } },
+                },
             });
-            return res.status(200).json(invoices.map(({ reading, ...invoice }) => ({
-                ...invoice,
-                consumptionUnits: reading?.unitsConsumed ?? null,
-            })));
+            return res.status(200).json(invoices.map(({ reading, payments, ...invoice }) => {
+                const activePayments = (payments ?? []).filter((payment) => !payment.reversal);
+                const amountPaidCents = activePayments.reduce(
+                    (sum, payment) => sum + payment.amountCents,
+                    0,
+                );
+                return {
+                    ...invoice,
+                    consumptionUnits: reading?.unitsConsumed ?? null,
+                    amountPaidCents: invoice.status === "PAID"
+                        && activePayments.length === 0
+                        && (payments ?? []).length === 0
+                        ? null
+                        : amountPaidCents,
+                    balanceCents: invoice.closingReceivableCents,
+                };
+            }));
         } catch (error) {
             console.error("Error in getCustomerInvoices:", error);
             return res.status(500).json({ error: "Failed to retrieve personal billing accounts." });

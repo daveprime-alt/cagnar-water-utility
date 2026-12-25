@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, ArrowUpRight, Banknote, BookOpenCheck, Clock3, Droplets, FileText, Gauge, LoaderCircle, Plus, RefreshCw, ShieldCheck, Users, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, formatKes, formatMonth } from '../../services/api.js'
+import { api, formatKes, formatMonth, isMpesaEnabled } from '../../services/api.js'
 import { useAuthStore } from '../../stores/authStore.js'
 import { useReadingsQuery } from '../../hooks/useReadingsQuery.js'
 import { readingsForDisplay } from '../../utils/readings.js'
@@ -77,8 +77,10 @@ export function Dashboard() {
                   : <small>Metered consumption for this billing period</small>}
               </div>
               <div className="monthly-bill-action">
-                {latestInvoice.status === 'UNPAID'
+                {latestInvoice.status === 'UNPAID' && isMpesaEnabled()
                   ? <button className="button button-primary button-full" disabled={payMutation.isPending} onClick={() => setPaymentInvoice(latestInvoice)}>{payMutation.isPending ? 'Sending prompt…' : 'Pay now'}</button>
+                  : latestInvoice.status === 'UNPAID'
+                    ? <span className="monthly-bill-message">M-Pesa is unavailable. Contact an administrator for payment options.</span>
                   : latestInvoice.status === 'PENDING_PAYMENT'
                     ? <span className="monthly-bill-message">Payment prompt sent. Awaiting confirmation.</span>
                     : latestInvoice.status === 'ADMIN_HOLD'

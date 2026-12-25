@@ -17,8 +17,13 @@ function darajaAcknowledgement(resultCode, resultDesc) {
     return { ResultCode: resultCode, ResultDesc: resultDesc };
 }
 
-export function createMpesaCallbackHandler(prismaClient) {
+export function createMpesaCallbackHandler(prismaClient, configuration = process.env) {
     return async (req, res) => {
+        if (configuration.MPESA_ENABLED !== "true") {
+            return res.status(503).json(
+                darajaAcknowledgement(1, "M-Pesa integration is disabled."),
+            );
+        }
         const callback = req.body?.Body?.stkCallback;
         if (
             !callback
@@ -134,6 +139,7 @@ export function createMpesaCallbackHandler(prismaClient) {
             }
 
             const processed = await prismaClient.$transaction(async (tx) => {
+                let reconciledInvoice = null;
                 const transactionUpdate = await tx.mPesaTransaction.updateMany({
                     where: {
                         id: existingTransaction.id,
@@ -145,12 +151,111 @@ export function createMpesaCallbackHandler(prismaClient) {
 
                 if (transactionUpdate.count === 0) return false;
 
+                let reconciledPayment = await tx.payment?.findUnique({
+                    where: { activeReceiptCode: receiptCode.trim() },
+                });
+                let manuallyCovered = false;
+                if (
+                    existingTransaction.reconciliationStatus === "RELEASED"
+                    && !reconciledPayment
+                ) {
+                    const invoiceForCoverage = await tx.invoice.findUnique({
+                        where: { id: existingTransaction.invoiceId },
+                        include: {
+                            payments: {
+                                where: { reversal: null, method: { not: "MPESA" } },
+                                select: { amountCents: true },
+                            },
+                        },
+                    });
+                    manuallyCovered =
+                        (invoiceForCoverage?.payments ?? []).reduce(
+                            (sum, payment) => sum + payment.amountCents,
+                            0,
+                        ) >= existingTransaction.amountCents;
+                }
+                if (!reconciledPayment && !manuallyCovered) {
+                    const invoiceBeforePayment = await tx.invoice.findUnique({
+                        where: { id: existingTransaction.invoiceId },
+                        include: { reading: { select: { customerId: true } } },
+                    });
+                    if (invoiceBeforePayment) {
+                        reconciledInvoice = invoiceBeforePayment;
+                        const creditCents = Math.max(
+                            0,
+                            existingTransaction.amountCents - invoiceBeforePayment.closingReceivableCents,
+                        );
+                        reconciledPayment = await tx.payment?.create({
+                            data: {
+                                invoiceId: existingTransaction.invoiceId,
+                                amountCents: existingTransaction.amountCents,
+                                paidAt: new Date(),
+                                method: "MPESA",
+                                reference: receiptCode.trim(),
+                                providerReceiptCode: receiptCode.trim(),
+                                activeReceiptCode: receiptCode.trim(),
+                                idempotencyKey: `mpesa-transaction:${existingTransaction.id}`,
+                                recordedById: null,
+                                creditCents,
+                                allocations: {
+                                    create: {
+                                        invoiceId: existingTransaction.invoiceId,
+                                        amountCents: Math.min(
+                                            existingTransaction.amountCents,
+                                            invoiceBeforePayment.closingReceivableCents,
+                                        ),
+                                    },
+                                },
+                            },
+                        });
+                        await tx.invoice.update({
+                            where: { id: existingTransaction.invoiceId },
+                            data: {
+                                paymentCreditsCents:
+                                    (invoiceBeforePayment.paymentCreditsCents ?? 0)
+                                    + existingTransaction.amountCents,
+                                closingReceivableCents:
+                                    invoiceBeforePayment.closingReceivableCents
+                                    - existingTransaction.amountCents,
+                            },
+                        });
+                        if (creditCents > 0) {
+                            await tx.customerAccountLedger?.upsert({
+                                where: { customerId: invoiceBeforePayment.reading.customerId },
+                                create: {
+                                    customerId: invoiceBeforePayment.reading.customerId,
+                                    creditCents,
+                                },
+                                update: { creditCents: { increment: creditCents } },
+                            });
+                        }
+                    }
+                }
+
+                if (reconciledPayment) {
+                    await tx.mPesaTransaction.update({
+                        where: { id: existingTransaction.id },
+                        data: {
+                            paymentId: reconciledPayment.id,
+                            reconciliationStatus: "SUCCESS",
+                        },
+                    });
+                }
+                if (manuallyCovered) {
+                    await tx.mPesaTransaction.update({
+                        where: { id: existingTransaction.id },
+                        data: { reconciliationStatus: "CONFIRMED" },
+                    });
+                }
+
                 const invoiceUpdate = await tx.invoice.updateMany({
                     where: {
                         id: existingTransaction.invoiceId,
                         status: "PENDING_PAYMENT",
                     },
-                    data: { status: "PAID" },
+                    data: {
+                        status: "PAID",
+                    },
                 });
 
                 if (invoiceUpdate.count !== 1) {

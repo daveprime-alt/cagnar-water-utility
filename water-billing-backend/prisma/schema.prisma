@@ -22,6 +22,20 @@ enum InvoicesStatus {
   ADMIN_HOLD
 }
 
+enum PaymentMethod {
+  CASH
+  BANK
+  MPESA
+}
+
+enum MPesaReconciliationStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  RELEASED
+  CONFIRMED
+}
+
 enum SmsStatus {
   PENDING
   PROCESSING
@@ -55,6 +69,19 @@ model User {
 
   customerReadings MeterReading[] @relation("CustomerToReadings")
   recordedReadings MeterReading[] @relation("ReaderToReadings")
+  recordedPayments Payment[] @relation("PaymentRecordedBy")
+  reversedPayments PaymentReversal[] @relation("PaymentReversedBy")
+  releasedMpesaTransactions MPesaTransaction[] @relation("MPesaReleasedBy")
+  accountLedger CustomerAccountLedger?
+  ledgerDeficits LedgerDeficit[] @relation("DeficitCreatedBy")
+  deficitRecords LedgerDeficit[] @relation("DeficitCustomer")
+}
+
+model CustomerAccountLedger {
+  customerId String @id
+  customer User @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  creditCents Int @default(0)
+  updatedAt DateTime @updatedAt
 }
 
 model MeterReading {
@@ -89,6 +116,9 @@ model Invoice {
   createdAt DateTime @default(now())
 
   mpesaTransactions MPesaTransaction[]
+  payments Payment[]
+  creditApplications CreditApplication[]
+  deficitApplications LedgerDeficitApplication[]
 }
 
 model MPesaTransaction {
@@ -101,7 +131,99 @@ model MPesaTransaction {
   mpesaReceiptCode String? @unique
   customerPhone String
   failureReason String?
+  reconciliationStatus MPesaReconciliationStatus @default(PENDING)
+  releasedAt DateTime?
+  releasedById String?
+  releasedBy User? @relation("MPesaReleasedBy", fields: [releasedById], references: [id], onDelete: SetNull)
+  releaseReason String?
+  paymentId String? @unique
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
+}
+
+model Payment {
+  id String @id @default(uuid())
+  invoiceId String
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amountCents Int
+  paidAt DateTime
+  method PaymentMethod
+  reference String?
+  providerReceiptCode String?
+  activeReceiptCode String? @unique
+  idempotencyKey String @unique
+  idempotencyPayloadHash String?
+  recordedById String?
+  recordedBy User? @relation("PaymentRecordedBy", fields: [recordedById], references: [id], onDelete: SetNull)
+  creditCents Int @default(0)
+  mpesaTransaction MPesaTransaction?
+  allocations PaymentAllocation[]
+  creditApplications CreditApplication[]
+  reversal PaymentReversal?
+  createdAt DateTime @default(now())
+}
+
+model PaymentAllocation {
+  id String @id @default(uuid())
+  paymentId String
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  invoiceId String
+  amountCents Int
+
+  @@unique([paymentId, invoiceId])
+  @@index([invoiceId])
+}
+
+model PaymentReversal {
+  id String @id @default(uuid())
+  paymentId String @unique
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  reason String
+  reversedById String
+  reversedBy User @relation("PaymentReversedBy", fields: [reversedById], references: [id], onDelete: Restrict)
+  reversedAt DateTime @default(now())
+  deficit LedgerDeficit?
+}
+
+model CreditApplication {
+  id String @id @default(uuid())
+  paymentId String
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  invoiceId String
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amountCents Int
+
+  @@unique([paymentId, invoiceId])
+  @@index([invoiceId])
+}
+
+model LedgerDeficit {
+  id String @id @default(uuid())
+  customerId String
+  customer User @relation("DeficitCustomer", fields: [customerId], references: [id], onDelete: Cascade)
+  originPaymentId String?
+  reversalId String? @unique
+  reversal PaymentReversal? @relation(fields: [reversalId], references: [id], onDelete: Restrict)
+  originInvoiceId String?
+  amountCents Int
+  reason String
+  createdById String
+  createdBy User @relation("DeficitCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  applications LedgerDeficitApplication[]
+}
+
+model LedgerDeficitApplication {
+  id String @id @default(uuid())
+  deficitId String
+  deficit LedgerDeficit @relation(fields: [deficitId], references: [id], onDelete: Cascade)
+  invoiceId String
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amountCents Int
+  appliedAt DateTime @default(now())
+
+  @@unique([deficitId, invoiceId])
+  @@index([invoiceId])
 }
 
 model SMSQueue {

@@ -148,6 +148,14 @@ test("invoice payment credits are positive cents subtracted from the opening rec
     });
 });
 
+test("a part payment carries the remaining balance into the next invoice", () => {
+    const latest = calculateInvoiceTotals(10000, 0, 0, 4000);
+    assert.equal(latest.closingReceivableCents, 6000);
+    const next = calculateInvoiceTotals(8000, latest.closingReceivableCents);
+    assert.equal(next.openingReceivableCents, 6000);
+    assert.equal(next.closingReceivableCents, 14000);
+});
+
 test("August workbook example converts to integer cents without floating-point drift", () => {
     const totals = calculateInvoiceTotals(58000, 464236, 28520);
 

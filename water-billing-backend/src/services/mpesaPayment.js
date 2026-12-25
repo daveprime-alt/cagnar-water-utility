@@ -56,6 +56,9 @@ export function createInitiateMpesaPaymentHandler({
     if (!prismaClient) throw new Error("A Prisma client is required for M-Pesa payments.");
 
     return async function initiateMpesaPayment(req, res) {
+        if (configuration.MPESA_ENABLED !== "true") {
+            return res.status(503).json({ error: "M-Pesa integration is disabled." });
+        }
         const { id } = req.params;
         let reservationCreated = false;
         let invoiceAmountCents;

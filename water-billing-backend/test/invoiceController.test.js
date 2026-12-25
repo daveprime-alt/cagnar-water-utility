@@ -26,7 +26,10 @@ test("consumer invoices include usage from the related meter reading", async () 
                 return [{
                     id: "invoice-1",
                     billingMonth: "2026-10",
+                    status: "UNPAID",
+                    closingReceivableCents: 4882,
                     reading: { unitsConsumed: 42 },
+                    payments: [],
                 }];
             },
         },
@@ -37,10 +40,17 @@ test("consumer invoices include usage from the related meter reading", async () 
 
     assert.equal(res.statusCode, 200);
     assert.deepEqual(query.where, { reading: { customerId: "consumer-1" } });
-    assert.deepEqual(query.include, { reading: { select: { unitsConsumed: true } } });
+    assert.deepEqual(query.include, {
+        reading: { select: { unitsConsumed: true } },
+        payments: { include: { reversal: true }, orderBy: { paidAt: "asc" } },
+    });
     assert.deepEqual(res.body, [{
         id: "invoice-1",
         billingMonth: "2026-10",
+        status: "UNPAID",
+        closingReceivableCents: 4882,
         consumptionUnits: 42,
+        amountPaidCents: 0,
+        balanceCents: 4882,
     }]);
 });

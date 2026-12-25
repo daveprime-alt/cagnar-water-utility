@@ -24,11 +24,16 @@ export function getApiBaseUrl() {
   return apiBaseUrl.replace(/\/+$/, '')
 }
 
+export function isMpesaEnabled() {
+  return import.meta.env.VITE_MPESA_ENABLED === 'true'
+}
+
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, details = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.details = details
   }
 }
 
@@ -64,7 +69,11 @@ async function request(path, { method = 'GET', body, headers = {}, isFormData = 
         useAuthStore.getState().clearSession()
         window.dispatchEvent(new Event('water-billing:unauthorized'))
       }
-      throw new ApiError(response.status, payload?.error || payload?.message || `Request failed (${response.status})`)
+      throw new ApiError(
+        response.status,
+        payload?.error || payload?.message || `Request failed (${response.status})`,
+        payload && typeof payload === 'object' ? payload : null,
+      )
     }
 
     return payload
@@ -140,6 +149,11 @@ export const api = {
   getMyBills: () => get('/api/invoices/my-bills'),
   getInvoices: () => get('/api/invoices'),
   payInvoice: (id, body) => post(`/api/invoices/${encodeURIComponent(id)}/pay`, body),
+  recordManualPayment: (id, body) => post(`/api/admin/invoices/${encodeURIComponent(id)}/payments`, body),
+  getPaymentHistory: (id) => get(`/api/admin/invoices/${encodeURIComponent(id)}/payments`),
+  reversePayment: (paymentId, body) => post(`/api/admin/payments/${encodeURIComponent(paymentId)}/reverse`, body),
+  releasePendingMpesa: (id, body) => post(`/api/admin/invoices/${encodeURIComponent(id)}/mpesa/release`, body),
+  confirmPendingMpesa: (id, body) => post(`/api/admin/invoices/${encodeURIComponent(id)}/mpesa/confirm`, body),
   cancelInvoice: (id) => put(`/api/invoices/${encodeURIComponent(id)}/cancel`),
   getReadings: () => get('/api/readings'),
   getReading: (id) => get(`/api/readings/${encodeURIComponent(id)}`),

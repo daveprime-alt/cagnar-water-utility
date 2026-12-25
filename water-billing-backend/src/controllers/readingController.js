@@ -150,14 +150,41 @@ export const recordNewReading = async (req, res) => {
                     reading: { is: { customerId } },
                 },
                 select: {
-                    currentBillCents: true,
-                    kplcAdjustmentCents: true,
+                    closingReceivableCents: true,
                 },
             });
-            const openingReceivableCents = unpaidInvoices.reduce(
-                (balance, invoice) => addOutstandingBalance(balance, invoice),
+            let openingReceivableCents = unpaidInvoices.reduce(
+                (balance, invoice) => balance + (invoice.closingReceivableCents ?? 0),
                 0,
             );
+            const activeCredits = await tx.payment.findMany({
+                where: {
+                    invoice: { reading: { customerId } },
+                    reversal: null,
+                    creditCents: { gt: 0 },
+                },
+                include: { creditApplications: true },
+            });
+            const availableCreditCents = activeCredits.reduce((credit, payment) => {
+                const applied = payment.creditApplications.reduce(
+                    (sum, application) => sum + application.amountCents,
+                    0,
+                );
+                return credit + Math.max(0, payment.creditCents - applied);
+            }, 0);
+            const unappliedDeficits = await tx.ledgerDeficit.findMany({
+                where: {
+                    customerId,
+                    applications: { none: {} },
+                },
+                select: { id: true, amountCents: true },
+            });
+            const deficitCents = unappliedDeficits.reduce(
+                (sum, deficit) => sum + deficit.amountCents,
+                0,
+            );
+            openingReceivableCents -= availableCreditCents;
+            openingReceivableCents += deficitCents;
             const totals = calculateInvoiceTotals(
                 calculation.currentBillCents,
                 openingReceivableCents,
@@ -183,7 +210,11 @@ export const recordNewReading = async (req, res) => {
                     readingId: reading.id,
                     ...totals,
                     unitRateCents: calculation.unitRateCents,
-                    status: usageSpike.onHold ? "ADMIN_HOLD" : "UNPAID",
+                    status: usageSpike.onHold
+                        ? "ADMIN_HOLD"
+                        : totals.closingReceivableCents <= 0
+                            ? "PAID"
+                            : "UNPAID",
                     billingMonth: billingMonthStr,
                     dueDate,
                 },
@@ -198,7 +229,49 @@ export const recordNewReading = async (req, res) => {
                 },
             });
 
-            if (invoice.reading.customer.phoneNumber && !usageSpike.onHold) {
+            let remainingCreditCents = availableCreditCents;
+            for (const payment of activeCredits) {
+                if (remainingCreditCents <= 0) break;
+                const applied = payment.creditApplications.reduce(
+                    (sum, application) => sum + application.amountCents,
+                    0,
+                );
+                const unapplied = Math.max(0, payment.creditCents - applied);
+                if (unapplied <= 0) continue;
+                const applicationCents = Math.min(unapplied, remainingCreditCents);
+                await tx.creditApplication.create({
+                    data: {
+                        paymentId: payment.id,
+                        invoiceId: invoice.id,
+                        amountCents: applicationCents,
+                    },
+                });
+                remainingCreditCents -= applicationCents;
+            }
+
+            for (const deficit of unappliedDeficits) {
+                await tx.ledgerDeficitApplication.create({
+                    data: {
+                        deficitId: deficit.id,
+                        invoiceId: invoice.id,
+                        amountCents: deficit.amountCents,
+                    },
+                });
+            }
+
+            if (availableCreditCents > 0) {
+                await tx.customerAccountLedger.upsert({
+                    where: { customerId },
+                    create: { customerId, creditCents: 0 },
+                    update: { creditCents: { decrement: availableCreditCents } },
+                });
+            }
+
+            if (
+                invoice.reading.customer.phoneNumber
+                && !usageSpike.onHold
+                && invoice.status === "UNPAID"
+            ) {
                 await enqueueSms(tx, {
                     recipient: invoice.reading.customer.phoneNumber,
                     notificationType: "new_bill",
@@ -410,7 +483,7 @@ export function createUpdateReadingHandler(prismaClient = prisma, now = () => ne
 
                 let outstandingBalance = readings.slice(0, targetIndex).reduce(
                     (balance, reading) => reading.invoice?.status === "UNPAID"
-                        ? addOutstandingBalance(balance, reading.invoice)
+                        ? balance + (reading.invoice.closingReceivableCents ?? 0)
                         : balance,
                     0,
                 );
@@ -478,7 +551,7 @@ export function createUpdateReadingHandler(prismaClient = prisma, now = () => ne
                         }
 
                         if (invoice.status === "UNPAID") {
-                            outstandingBalance = addOutstandingBalance(outstandingBalance, totals);
+                            outstandingBalance = totals.closingReceivableCents;
                         }
                     }
 

@@ -41,9 +41,9 @@ See [docs/API.md](./docs/API.md) for the full frontend API reference, including 
 
 Only the public API base URL belongs in frontend configuration. Do not add database credentials, Daraja credentials, or signing secrets to Vite environment variables. The browser talks only to the Express API.
 
-## Vercel deployment
+## Production deployment
 
-Deploy this project to Vercel with the `npm run build` build command and `dist` output directory. Production API requests use same-origin paths; [vercel.json](./vercel.json) proxies `/api/*` and `/health` to `https://water-billing-utility.vercel.app`, avoiding browser CORS restrictions. No `VITE_API_BASE_URL` production environment variable is required. The catch-all rewrite serves the SPA for client-side routes.
+The repository-root Dockerfile builds this frontend and packages its `dist` output with the Express API. Express serves the frontend and the API on one origin, so production needs no `VITE_API_BASE_URL` and no hosting-provider proxy. Keep `VITE_MPESA_ENABLED` false unless the public UI should display M-Pesa options; backend payment processing remains separately controlled by `MPESA_ENABLED`.
 
 ## Implemented API flows
 

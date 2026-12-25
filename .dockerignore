@@ -1,0 +1,13 @@
+.git
+**/.git
+**/node_modules
+**/.env
+**/.env.*
+**/dist
+**/coverage
+**/build
+**/*.log
+**/.agents
+**/.claude
+**/.cursor
+**/.devin

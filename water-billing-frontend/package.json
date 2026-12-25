@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test src/utils/readings.test.js src/utils/invoices.test.js src/utils/notificationQueue.test.js",
+    "test": "node --test src/utils/readings.test.js src/utils/invoices.test.js src/utils/notificationQueue.test.js src/utils/mpesaMessage.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

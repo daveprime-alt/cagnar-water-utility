@@ -5,11 +5,15 @@ import { timingSafeEqual } from "node:crypto";
 
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 
+export function isMpesaEnabled(configuration = process.env) {
+    return configuration.MPESA_ENABLED === "true";
+}
+
 function isAllowedOrigin(origin) {
     const configuredOrigins = process.env.CORS_ORIGINS
         ?? (process.env.NODE_ENV === "production"
             ? ""
-            : "https://water-billing-utility.vercel.app,http://localhost:5173,http://");
+            : "http://localhost:5173,http://");
     const allowedOrigins = new Set(
         configuredOrigins.split(",").map((value) => value.trim()).filter(Boolean),
     );
@@ -42,6 +46,9 @@ export function corsMiddleware(req, res, next) {
 }
 
 export function mpesaCallbackAuthentication(req, res, next) {
+    if (!isMpesaEnabled()) {
+        return res.status(503).json({ error: "M-Pesa integration is disabled." });
+    }
     const configuredSecret = process.env.MPESA_CALLBACK_SECRET;
     if (!configuredSecret) {
         return res.status(503).json({

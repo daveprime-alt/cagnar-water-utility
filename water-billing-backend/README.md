@@ -35,10 +35,12 @@ Inside your auth.js payload generator, you typed role: user.role (which passes t
 
 Bill notices (excluding invoices held for review), successful M-Pesa receipts, overdue reminders, and admin-created operational announcements are written to PostgreSQL's SMS queue. Correction and unusual-usage notices are not sent in the initial SMS release.
 
-Run the worker separately from the API:
+In the Railway single-service deployment, the API process starts this worker exactly once. Keep the app service at one replica so message pacing and reminder processing remain coordinated. The worker catches and logs iteration/provider/database failures without taking down the API, and stops its loop and disconnects its Prisma client during shutdown.
+
+For local development, start the worker together with the API using:
 
 ```bash
-npm run sms:worker
+npm start
 ```
 
 The worker sends at a controlled pace, retries temporary provider failures up to three times after the initial attempt, and leaves permanent failures for admin review. It scans unpaid invoices for one reminder at 9:00 AM Africa/Nairobi on the third calendar day after the due date. The database queue is deduplicated per invoice, payment transaction, reminder, or campaign recipient. An accepted provider request is recorded as `SENT`; this is not proof of handset delivery.
@@ -59,17 +61,17 @@ Completed, failed, and cancelled message details are redacted after 90 days; que
 
 Pending SMS rows created before the workflow migration are tagged `legacy`. The worker deliberately does not send these rows; review them manually before changing or removing them.
 
-Run the API and SMS worker directly as separate Node.js processes. Make sure `POSTGRES_URL` points to the PostgreSQL database and apply migrations before starting the services:
+Make sure `POSTGRES_URL` and `DIRECT_URL` point to the PostgreSQL database and apply migrations before starting the API:
 
 ```bash
 npm run db:deploy
 npm start
 ```
 
-In a separate process, start the worker with:
+The worker can still be run independently for focused local testing with:
 
 ```bash
 npm run sms:worker
 ```
 
-The repository currently contains the backend/API only; it does not include the admin frontend.
+Do not run the standalone worker alongside the API-managed worker against the same database in a production environment.
