@@ -36,6 +36,20 @@ test("serves the health endpoint and the SPA while keeping unknown API routes as
     assert.equal(spaRoute.status, 200);
     assert.equal(await spaRoute.text(), readFileSync(join(frontendDistPath, "index.html"), "utf8"));
 
+    // Browsers send Origin when loading the built scripts and calling the API.
+    const asset = await fetch(`${origin}/accounts/refresh`, {
+        headers: { Origin: "https://untrusted.example" },
+    });
+    assert.equal(asset.status, 200);
+
+    const sameOriginApi = await fetch(`${origin}/api/unknown`, { headers: { Origin: origin } });
+    assert.equal(sameOriginApi.status, 404);
+
+    const foreignApi = await fetch(`${origin}/api/unknown`, {
+        headers: { Origin: "https://untrusted.example" },
+    });
+    assert.equal(foreignApi.status, 403);
+
     const unknownApi = await fetch(`${origin}/api/unknown`);
     assert.equal(unknownApi.status, 404);
     assert.match(unknownApi.headers.get("content-type"), /application\/json/);

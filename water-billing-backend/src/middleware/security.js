@@ -29,7 +29,10 @@ export function corsMiddleware(req, res, next) {
         return next();
     }
 
-    if (isAllowedOrigin(origin)) {
+    // Browsers send Origin on same-origin form submissions and fetches too.
+    const isSameOrigin = origin === `${req.protocol}://${req.host}`;
+
+    if (isSameOrigin || isAllowedOrigin(origin)) {
         res.setHeader("Access-Control-Allow-Origin", origin);
         res.setHeader("Access-Control-Allow-Methods", "GET,HEAD,PUT,PATCH,POST,DELETE");
         res.setHeader("Access-Control-Allow-Headers", "Content-Type,Authorization");
