@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Field, Modal } from '../ui/index.jsx'
 import { extractMpesaConfirmation } from '../../utils/mpesaMessage.js'
 
-export function ManualPaymentDialog({ invoice, busy = false, onClose, onSubmit }) {
+export function ManualPaymentDialog({ busy = false, onClose, onSubmit }) {
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState('CASH')
   const [paidAt, setPaidAt] = useState('')

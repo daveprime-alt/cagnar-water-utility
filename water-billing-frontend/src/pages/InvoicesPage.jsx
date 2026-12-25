@@ -127,7 +127,6 @@ export function InvoicesPage() {
       onSubmit={(phoneNumber) => payMutation.mutate({ id: paymentId, phoneNumber })}
     />}
     {manualPaymentId && <ManualPaymentDialog
-      invoice={invoices.find((invoice) => invoice.id === manualPaymentId)}
       busy={manualPaymentMutation.isPending}
       onClose={() => setManualPaymentId(null)}
       onSubmit={(body) => manualPaymentMutation.mutate({ id: manualPaymentId, body })}
