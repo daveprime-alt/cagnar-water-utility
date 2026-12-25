@@ -65,7 +65,8 @@ export function createSmsWorker({
         const today = getNairobiDateParts(now());
         const latestDueDateExclusive = nairobiStartOfDayUtc(addCalendarDays(today, -2));
         const invoices = await prisma.$queryRaw`
-            SELECT i."id", i."billingMonth", i."closingReceivableCents", i."dueDate",
+            SELECT i."id", i."billingMonth",
+                i."totalDueCents" AS "closingReceivableCents", i."dueDate",
                 u."phoneNumber"
             FROM "Invoice" i
             JOIN "MeterReading" r ON r."id" = i."readingId"

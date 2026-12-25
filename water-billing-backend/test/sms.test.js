@@ -340,7 +340,10 @@ test("worker cancels an overdue reminder when its invoice has since been paid", 
 test("reminder scheduler queues a single Kenya-time 9 AM reminder three calendar days after due date", async () => {
     const scheduled = [];
     const prisma = {
-        async $queryRaw() {
+        async $queryRaw(query) {
+            const sql = query.join("?");
+            assert.match(sql, /i\."totalDueCents"\s+AS\s+"closingReceivableCents"/);
+            assert.doesNotMatch(sql, /i\."closingReceivableCents"/);
             return [{
                 id: "invoice-1",
                 billingMonth: "2026-10",
