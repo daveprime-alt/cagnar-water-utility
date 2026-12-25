@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { calculateInvoiceTotals } from "../utils/billing.js";
+import { acquireAdvisoryTransactionLock } from "../utils/advisoryLock.js";
 import { PaymentConflictError } from "./paymentController.js";
 
 const prisma = new PrismaClient();
@@ -35,12 +36,11 @@ export function createReversePaymentHandler(prismaClient = prisma) {
                 }
 
                 const customerId = payment.invoice.reading.customerId;
-                await tx.$queryRaw`
-                    SELECT pg_advisory_xact_lock(
-                        hashtext('water-billing-payment-ledger'),
-                        hashtext(${customerId})
-                    )
-                `;
+                await acquireAdvisoryTransactionLock(
+                    tx,
+                    "water-billing-payment-ledger",
+                    customerId,
+                );
                 const reversal = await tx.paymentReversal.create({
                     data: {
                         paymentId: payment.id,

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { calculateInvoiceTotals } from "../utils/billing.js";
+import { acquireAdvisoryTransactionLock } from "../utils/advisoryLock.js";
 import { enqueueSms } from "../utils/sms.js";
 
 const prisma = new PrismaClient();
@@ -37,12 +38,11 @@ function isPositiveCents(value) {
 }
 
 async function lockCustomerLedger(tx, customerId) {
-    await tx.$queryRaw`
-        SELECT pg_advisory_xact_lock(
-            hashtext('water-billing-payment-ledger'),
-            hashtext(${customerId})
-        )
-    `;
+    await acquireAdvisoryTransactionLock(
+        tx,
+        "water-billing-payment-ledger",
+        customerId,
+    );
 }
 
 async function getLatestNonCancelledInvoice(tx, customerId) {

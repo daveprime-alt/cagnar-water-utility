@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { randomUUID } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
+import { acquireAdvisoryTransactionLock } from "../src/utils/advisoryLock.js";
 
 test("real PostgreSQL concurrency constraints for payment ledger", { skip: !process.env.TEST_POSTGRES_URL }, async () => {
     const prisma = new PrismaClient({
@@ -32,6 +34,30 @@ test("real PostgreSQL concurrency constraints for payment ledger", { skip: !proc
         const results = await Promise.allSettled([first, second]);
         assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
         assert.equal(results.filter((result) => result.status === "rejected").length, 1);
+    } finally {
+        await prisma.$disconnect();
+    }
+});
+
+test("Prisma can acquire transaction advisory locks without decoding PostgreSQL void", {
+    skip: !process.env.TEST_POSTGRES_URL,
+}, async () => {
+    const prisma = new PrismaClient({
+        datasources: {
+            db: { url: process.env.TEST_POSTGRES_URL },
+        },
+    });
+
+    try {
+        const result = await prisma.$transaction(async (tx) => {
+            await acquireAdvisoryTransactionLock(
+                tx,
+                "water-billing-advisory-lock-test",
+                randomUUID(),
+            );
+            return "locked";
+        });
+        assert.equal(result, "locked");
     } finally {
         await prisma.$disconnect();
     }

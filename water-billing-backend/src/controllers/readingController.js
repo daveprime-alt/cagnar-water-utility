@@ -8,6 +8,7 @@ import {
     evaluateUsageSpike,
     parseMeterReading,
 } from "../utils/billing.js";
+import { acquireAdvisoryTransactionLock } from "../utils/advisoryLock.js";
 import { enqueueSms, formatNairobiDate } from "../utils/sms.js";
 
 const prisma = new PrismaClient();
@@ -56,12 +57,11 @@ async function checkForUsageSpike(tx, customerId, currentUnits, now) {
 }
 
 async function lockCustomerReadingSequence(tx, customerId) {
-    await tx.$queryRaw`
-        SELECT pg_advisory_xact_lock(
-            hashtext('water-billing-reading-sequence'),
-            hashtext(${customerId})
-        )
-    `;
+    await acquireAdvisoryTransactionLock(
+        tx,
+        "water-billing-reading-sequence",
+        customerId,
+    );
 }
 
 function isInvoiceTotalsChanged(invoice, totals) {
