@@ -9,11 +9,12 @@ import { api } from '../services/api.js'
 import { getMessage } from '../utils/formatters.js'
 import { notifyError } from '../utils/notifications.js'
 import { ConfirmDialog, ErrorState, Field, PageTitle } from '../components/ui/index.jsx'
+import { TemporaryPasswordNotice } from '../components/accounts/TemporaryPasswordNotice.jsx'
 import { UserDirectorySearch } from '../components/accounts/UserDirectorySearch.jsx'
 
 export function AccountsPage() {
   const [activeTab, setActiveTab] = useState('create')
-  const [createdAccount, setCreatedAccount] = useState(null)
+  const [issuedPassword, setIssuedPassword] = useState(null)
   const [uploadFile, setUploadFile] = useState(null)
   const [userId, setUserId] = useState('')
   const [phoneId, setPhoneId] = useState('')
@@ -38,7 +39,15 @@ export function AccountsPage() {
   const selectedRole = useWatch({ control, name: 'role' })
   const createMutation = useMutation({
     mutationFn: api.createUser,
-    onSuccess: (result) => { setCreatedAccount(result); toast.success('Account created.'); reset({ role: 'CONSUMER' }) },
+    onSuccess: (result) => {
+      setIssuedPassword({
+        title: 'Account created',
+        account: `${result.user.firstName} ${result.user.lastName} (${result.user.phoneNumber})`,
+        password: result.temporaryPassword,
+      })
+      toast.success('Account created.')
+      reset({ role: 'CONSUMER' })
+    },
     onError: (error) => notifyError(getMessage(error)),
   })
   const importMutation = useMutation({
@@ -49,15 +58,20 @@ export function AccountsPage() {
   const [importResult, setImportResult] = useState(null)
   const resetMutation = useMutation({
     mutationFn: (id) => api.resetUserPassword(id),
-    onSuccess: (result) => { toast.success(result?.message || 'Temporary password reset. Verify the user outside the app.'); setResetConfirmation(false) },
+    onSuccess: (result, id) => {
+      setIssuedPassword({ title: 'Password reset', account: `user ${id}`, password: result.temporaryPassword })
+      toast.success('Password reset.')
+      setResetConfirmation(false)
+    },
     onError: (error) => { notifyError(getMessage(error)); setResetConfirmation(false) },
   })
   const phoneSchema = z.object({ phoneNumber: z.string().trim().regex(/^(?:\+?254|0)(?:7|1)\d{8}$/, 'Enter a valid Kenyan mobile number') })
   const { register: registerPhone, handleSubmit: handlePhoneSubmit, formState: { errors: phoneErrors }, reset: resetPhone } = useForm({ resolver: zodResolver(phoneSchema) })
   const phoneMutation = useMutation({
     mutationFn: ({ id, values }) => api.updateUserPhone(id, values),
-    onSuccess: (result) => {
-      toast.success(result?.message || 'Phone updated; temporary password reset.')
+    onSuccess: (result, { id, values }) => {
+      setIssuedPassword({ title: 'Phone number saved', account: `user ${id} (${values.phoneNumber})`, password: result.temporaryPassword })
+      toast.success('Phone number saved.')
       setPhoneConfirmation(false)
       resetPhone()
       queryClient.invalidateQueries({ queryKey: ['user-directory'] })
@@ -101,12 +115,11 @@ export function AccountsPage() {
           <button role="tab" aria-selected={activeTab === 'directory'} className={activeTab === 'directory' ? 'selected' : ''} onClick={() => setActiveTab('directory')}><Search size={15} /> User directory</button>
           <button role="tab" aria-selected={activeTab === 'security'} className={activeTab === 'security' ? 'selected' : ''} onClick={() => setActiveTab('security')}><ShieldCheck size={15} /> Account security</button>
         </div>
+        {issuedPassword && <TemporaryPasswordNotice key={issuedPassword.password} issued={issuedPassword} onDismiss={() => setIssuedPassword(null)} />}
         {activeTab === 'create' && <div className="tab-content">
           <div className="eyebrow">NEW USER</div><h3>Create an account</h3><p className="section-description">Create a consumer or reader account. Admin accounts cannot be created through this endpoint.</p>
-          {createdAccount && <div className="notice notice-success"><Check size={17} /><div><strong>Account created</strong><p>{createdAccount.message || 'Share the initial password only through a verified channel. The user must change it immediately.'}</p></div></div>}
-          <div className="notice notice-warning"><AlertCircle size={17} /><div><strong>Temporary password</strong><p>The initial password is the normalized phone number. Communicate it only through a verified channel and tell the user to change it immediately.</p></div></div>
           <form className="form-grid" onSubmit={handleSubmit((values) => {
-            setCreatedAccount(null)
+            setIssuedPassword(null)
             const user = {
               firstName: values.firstName,
               middleName: values.middleName || null,
@@ -169,13 +182,13 @@ export function AccountsPage() {
         </div>}
         {activeTab === 'security' && <div className="tab-content">
           <div className="eyebrow">CREDENTIAL MANAGEMENT</div><h3>Reset account access</h3><p className="section-description">Select a user in the directory or enter a known user ID.</p>
-          <div className="notice notice-warning"><AlertCircle size={17} /><div><strong>Verify identity outside the app</strong><p>A reset sets the temporary password to the user's normalized phone number. Confirm their identity through a trusted channel before proceeding.</p></div></div>
+          <div className="notice notice-warning"><AlertCircle size={17} /><div><strong>Verify identity outside the app</strong><p>A reset creates a new random temporary password, shown to you once. Confirm their identity through a trusted channel before proceeding.</p></div></div>
           <div className="form-grid">
             <Field label="User ID to reset"><input value={userId} onChange={(event) => setUserId(event.target.value)} placeholder="Enter a known user ID" /></Field>
             <div className="form-submit"><button className="button button-danger" disabled={!userId.trim()} onClick={() => setResetConfirmation(true)}>Reset temporary password</button></div>
           </div>
           <div className="section-separator" />
-          <h3>Add or edit a user phone number</h3><p className="section-description">This sets or replaces the user's phone number and resets their temporary password to the new normalized number.</p>
+          <h3>Add or edit a user phone number</h3><p className="section-description">This sets or replaces the user's phone number and creates a new temporary password, shown to you once.</p>
           <form className="form-grid" onSubmit={handlePhoneSubmit(() => setPhoneConfirmation(true))} noValidate>
             <Field label="User ID" error={!phoneId && phoneConfirmation ? 'Enter a user ID' : undefined}><input value={phoneId} onChange={(event) => setPhoneId(event.target.value)} placeholder="Enter a known user ID" /></Field>
             <Field label="Phone number" hint="Kenyan mobile number" error={phoneErrors.phoneNumber?.message}><input inputMode="tel" placeholder="0712 345 678" {...registerPhone('phoneNumber')} /></Field>
@@ -189,7 +202,7 @@ export function AccountsPage() {
       </aside>
     </div>
     {resetConfirmation && <ConfirmDialog title="Reset this user's password?" description={`Reset temporary password for user ${userId}. Verify the user's identity outside the app first.`} confirmLabel="Reset password" danger busy={resetMutation.isPending} onClose={() => setResetConfirmation(false)} onConfirm={() => resetMutation.mutate(userId)} />}
-    {phoneConfirmation && <ConfirmDialog title="Add or update this phone number?" description={`Add or update the phone number for user ${phoneId}? The API also resets their temporary password to the normalized new number. Verify their identity first.`} confirmLabel="Save phone number" danger busy={phoneMutation.isPending} onClose={() => setPhoneConfirmation(false)} onConfirm={handlePhoneSubmit((values) => { if (!phoneId.trim()) return; phoneMutation.mutate({ id: phoneId.trim(), values }) })} />}
+    {phoneConfirmation && <ConfirmDialog title="Add or update this phone number?" description={`Add or update the phone number for user ${phoneId}? This also creates a new temporary password. Verify their identity first.`} confirmLabel="Save phone number" danger busy={phoneMutation.isPending} onClose={() => setPhoneConfirmation(false)} onConfirm={handlePhoneSubmit((values) => { if (!phoneId.trim()) return; phoneMutation.mutate({ id: phoneId.trim(), values }) })} />}
     {removePhoneTarget && <ConfirmDialog title="Remove this phone number?" description={`Remove the phone number from ${[removePhoneTarget.firstName, removePhoneTarget.lastName].filter(Boolean).join(' ') || 'this account'} (${removePhoneTarget.accountNumber || removePhoneTarget.id})? They may no longer be able to sign in or receive account messages until another number is added.`} confirmLabel="Remove phone number" danger busy={removePhoneMutation.isPending} onClose={() => setRemovePhoneTarget(null)} onConfirm={() => removePhoneMutation.mutate(removePhoneTarget.id)} />}
     {deleteTarget && <ConfirmDialog title="Delete this account?" description={`Permanently delete ${[deleteTarget.firstName, deleteTarget.lastName].filter(Boolean).join(' ') || 'this account'} (${deleteTarget.accountNumber || deleteTarget.id})? This cannot be undone. Accounts with billing or reading history may be protected by the server and cannot be deleted.`} confirmLabel="Delete account" danger busy={deleteMutation.isPending} onClose={() => setDeleteTarget(null)} onConfirm={() => deleteMutation.mutate(deleteTarget.id)} />}
   </>
