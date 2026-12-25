@@ -23,11 +23,12 @@ export function createApp({ frontendDistPath = DEFAULT_FRONTEND_DIST } = {}) {
 
     app.set("trust proxy", process.env.NODE_ENV === "production" ? 1 : false);
     app.use(helmet());
-    app.use(corsMiddleware);
     app.use(morgan("dev"));
     app.use(express.json());
     app.use(express.urlencoded({ extended: true }));
 
+    // Only the API is origin-restricted; the built frontend files are public.
+    app.use("/api", corsMiddleware);
     app.use("/api/v1/payments", mpesaCallbackRateLimiter);
     app.use("/api", apiRateLimiter);
     app.use("/api/admin", admin);
