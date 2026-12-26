@@ -1,6 +1,6 @@
 import { FileText, Gauge, KeyRound, LayoutDashboard, MessageSquare, UserRound, Users } from 'lucide-react'
 
-export const roleLabels = { ADMIN: 'Administrator', READER: 'Meter reader', CONSUMER: 'Customer' }
+export const roleLabels = { ADMIN: 'Administrator', READER: 'Meter reader', CONSUMER: 'Consumer' }
 
 export const roleLinks = {
   ADMIN: [

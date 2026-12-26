@@ -125,6 +125,7 @@ const put = (path, body) => request(path, { method: 'PUT', body })
  * getInvoices: () => Promise<Invoice[]>,
  * payInvoice: (id: string, body: {phoneNumber: string}) => Promise<{message: string, checkoutRequestId: string}>,
  * cancelInvoice: (id: string) => Promise<{message: string}>,
+ * deleteInvoice: (id: string) => Promise<{message: string}>,
  * getReadings: () => Promise<MeterReading[]>,
  * getReading: (id: string) => Promise<MeterReading>,
  * createReading: (body: CreateReadingRequest) => Promise<{message: string, invoice: Invoice, usageReview: {onHold: boolean, averageUnits: number|null, threshold: number|null, previousReadingsCount: number}}>,
@@ -155,6 +156,7 @@ export const api = {
   releasePendingMpesa: (id, body) => post(`/api/admin/invoices/${encodeURIComponent(id)}/mpesa/release`, body),
   confirmPendingMpesa: (id, body) => post(`/api/admin/invoices/${encodeURIComponent(id)}/mpesa/confirm`, body),
   cancelInvoice: (id) => put(`/api/invoices/${encodeURIComponent(id)}/cancel`),
+  deleteInvoice: (id) => request(`/api/invoices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   getReadings: () => get('/api/readings'),
   getReading: (id) => get(`/api/readings/${encodeURIComponent(id)}`),
   createReading: (body) => post('/api/readings', body),
@@ -210,7 +212,8 @@ export const api = {
 
 export function formatKes(cents) {
   if (cents === null || cents === undefined || !Number.isFinite(Number(cents))) return '—'
-  return new Intl.NumberFormat('en-KE', { style: 'currency', currency: 'KES', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(cents) / 100)
+  const amount = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(cents) / 100)
+  return `KSh ${amount}`
 }
 
 export function formatMonth(value) {

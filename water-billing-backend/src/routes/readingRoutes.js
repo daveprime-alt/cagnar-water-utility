@@ -7,6 +7,6 @@ router.post("/", authenticateJWT, requirePasswordChangeComplete, requireRole(['A
 router.get("/", authenticateJWT, requirePasswordChangeComplete, requireRole(['ADMIN', 'READER']), getAllReadings);
 router.get("/:id", authenticateJWT, requirePasswordChangeComplete, requireRole(['ADMIN', 'READER']), getReadingById);
 router.put("/:id", authenticateJWT, requirePasswordChangeComplete, requireRole(['ADMIN', 'READER']), updateReading);
-router.delete("/:id", authenticateJWT, requirePasswordChangeComplete, requireRole(['ADMIN', 'READER']), deleteReading);
+router.delete("/:id", authenticateJWT, requirePasswordChangeComplete, requireRole(['ADMIN']), deleteReading);
 
 export default router;

@@ -3,13 +3,21 @@ import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod/v3'
-import { AlertCircle, ArrowRight, Home, LoaderCircle, ShieldCheck, Droplets } from 'lucide-react'
+import { AlertCircle, ArrowRight, Home, LoaderCircle, Droplets } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../services/api.js'
 import { useAuthStore } from '../stores/authStore.js'
 import { getMessage } from '../utils/formatters.js'
 import { notifyError } from '../utils/notifications.js'
 import { Field, PasswordInput } from '../components/ui/index.jsx'
+
+function matchesPhoneNumber(value, phoneNumber) {
+  const digits = value.replace(/\D/g, '')
+  const normalized = /^0[71]\d{8}$/.test(digits)
+    ? `254${digits.slice(1)}`
+    : digits
+  return value === phoneNumber || normalized === phoneNumber
+}
 
 export function ChangePasswordPage() {
   const clearSession = useAuthStore((state) => state.clearSession)
@@ -22,7 +30,7 @@ export function ChangePasswordPage() {
     newPassword: z.string().min(8, 'Use at least 8 characters').refine((value) => new TextEncoder().encode(value).length <= 72, 'Password must be no more than 72 UTF-8 bytes'),
     confirmPassword: z.string().min(1, 'Confirm your new password'),
   }).refine((value) => value.newPassword === value.confirmPassword, { path: ['confirmPassword'], message: 'Passwords do not match' })
-    .refine((value) => value.newPassword !== user?.phoneNumber, { path: ['newPassword'], message: 'Your password cannot be your phone number' })
+    .refine((value) => !matchesPhoneNumber(value.newPassword, user?.phoneNumber), { path: ['newPassword'], message: 'Your password cannot be your phone number' })
   const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(schema) })
   const mutation = useMutation({
     mutationFn: (values) => api.changePassword({ currentPassword: values.currentPassword, newPassword: values.newPassword }),
@@ -36,9 +44,10 @@ export function ChangePasswordPage() {
   return (
     <div className={`auth-layout auth-layout-compact ${roleClass}`}>
       <section className="auth-panel">
-        <Link to="/" className="brand auth-brand"><span className="brand-mark"><Droplets size={21} /></span><span><b>Cagnar Farm</b><small>Utility portal</small></span></Link>
+        <Link to="/" className="brand auth-brand"><span className="brand-mark"><Droplets size={21} /></span><span><b>Cagnar Farm</b></span></Link>
         <div className="auth-content">
-          <div className="eyebrow">ACCOUNT SECURITY</div><h1>{mustChangePassword ? 'Set a new password.' : 'Change your password.'}</h1><p className="auth-lede">{mustChangePassword ? 'Replace your temporary password to continue.' : 'Update your password whenever you need to keep your account secure.'}</p>
+          <h1>{mustChangePassword ? 'Set a new password' : 'Change your password'}</h1>
+          {mustChangePassword && <p className="auth-lede">Replace your temporary password to continue.</p>}
           {mustChangePassword && <div className="notice notice-warning"><AlertCircle size={17} /><div><strong>Temporary password in use</strong><p>Your administrator gave you this password. Change it now and do not share it.</p></div></div>}
           <form className="form-stack" onSubmit={handleSubmit((values) => mutation.mutate(values))} noValidate>
             <Field label="Current password" error={errors.currentPassword?.message}><PasswordInput autoComplete="current-password" {...register('currentPassword')} /></Field>
@@ -48,9 +57,8 @@ export function ChangePasswordPage() {
             {mustChangePassword && <Link className="button button-secondary button-full" to="/"><Home size={16} /> Back to home</Link>}
           </form>
         </div>
-        <div className="auth-footer"><span>© {new Date().getFullYear()} Cagnar Farm</span></div>
+        <div className="auth-footer"><span>© {new Date().getFullYear()} Cagnar Farm. All rights reserved.</span></div>
       </section>
-      <aside className="auth-aside"><div className="auth-aside-inner"><span className="aside-kicker"><ShieldCheck size={15} /> ACCOUNT PROTECTION</span><h2>Make your account yours.</h2><p>Choose a unique password you do not use elsewhere. Your new password is never shown or logged by this app.</p></div><div className="aside-footer">Private by design</div></aside>
     </div>
   )
 }

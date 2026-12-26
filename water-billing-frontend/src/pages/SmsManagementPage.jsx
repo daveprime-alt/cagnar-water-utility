@@ -438,7 +438,7 @@ export function SmsManagementPage() {
   }[activePanel]
 
   return <>
-    <PageTitle eyebrow="ADMINISTRATION / SMS" title="SMS management" description="Manage outbound message processing, announcement preferences, campaigns, and audit history." />
+    <PageTitle title="SMS management" />
     <div className="tab-list sms-tabs" role="tablist" aria-label="SMS management">
       {PANELS.map(({ id, label, icon: Icon }) => <button key={id} role="tab" aria-selected={activePanel === id} className={activePanel === id ? 'selected' : ''} onClick={() => setActivePanel(id)}><Icon size={15} /> {label}</button>)}
     </div>

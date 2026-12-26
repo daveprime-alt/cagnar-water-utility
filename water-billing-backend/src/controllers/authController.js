@@ -88,7 +88,10 @@ export function createChangePasswordHandler(prismaClient = prisma) {
             if (!currentPasswordMatches) {
                 return res.status(401).json({ error: "Current password is incorrect." });
             }
-            if (newPassword === user.phoneNumber) {
+            if (
+                newPassword === user.phoneNumber
+                || normalizePhoneNumber(newPassword) === user.phoneNumber
+            ) {
                 return res.status(400).json({
                     error: "Choose a password different from your phone number.",
                 });

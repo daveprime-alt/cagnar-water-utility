@@ -13,6 +13,7 @@ const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000
 
 const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage.jsx').then(({ ChangePasswordPage: page }) => ({ default: page })))
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx').then(({ LoginPage: page }) => ({ default: page })))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage.jsx').then(({ PrivacyPage: page }) => ({ default: page })))
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -49,6 +50,7 @@ function AuthRouter() {
   if (user && mustChangePassword) {
     return (
       <Routes>
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/" element={<AppShell />} />
         <Route path="*" element={<Navigate to="/" replace />} />
@@ -59,6 +61,7 @@ function AuthRouter() {
   return (
     <Routes>
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <LoginPage />} />
+      <Route path="/privacy" element={<PrivacyPage />} />
       <Route path="/change-password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
       <Route path="/*" element={<RequireAuth><AppShell /></RequireAuth>} />
     </Routes>

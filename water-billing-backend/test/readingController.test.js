@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+    createDeleteReadingHandler,
     createGetAllReadingsHandler,
     createUpdateReadingHandler,
 } from "../src/controllers/readingController.js";
@@ -19,6 +20,27 @@ function createResponse() {
         },
     };
 }
+
+test("meter readers cannot delete readings", async () => {
+    let databaseAccessed = false;
+    const handler = createDeleteReadingHandler({
+        meterReading: {
+            async findUnique() {
+                databaseAccessed = true;
+            },
+        },
+    });
+    const res = createResponse();
+
+    await handler(
+        { params: { id: "reading-1" }, user: { id: "reader-1", role: "READER" } },
+        res,
+    );
+
+    assert.equal(res.statusCode, 403);
+    assert.match(res.body.error, /administrators/i);
+    assert.equal(databaseAccessed, false);
+});
 
 const NOW = new Date("2026-10-26T20:00:00.000Z");
 

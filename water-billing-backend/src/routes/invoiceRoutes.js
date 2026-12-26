@@ -1,5 +1,5 @@
 import express from "express";
-import { getAllInvoices, getInvoiceById, getCustomerInvoices, initiateMpesaPayment, cancelInvoice} from "../controllers/invoiceController.js";
+import { getAllInvoices, getInvoiceById, getCustomerInvoices, initiateMpesaPayment, cancelInvoice, deleteInvoice } from "../controllers/invoiceController.js";
 import { authenticateJWT, requirePasswordChangeComplete, requireRole } from "../middleware/authGuard.js";
 
 const router = express.Router();
@@ -18,6 +18,14 @@ router.put(
     requirePasswordChangeComplete,
     requireRole(['ADMIN']),
     cancelInvoice
+);
+
+router.delete(
+    '/:id',
+    authenticateJWT,
+    requirePasswordChangeComplete,
+    requireRole(['ADMIN']),
+    deleteInvoice
 );
 
 router.get(
