@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Field, Modal } from '../ui/index.jsx'
+import { formatMonth } from '../../services/api.js'
+import { customerName } from '../../utils/formatters.js'
 import { extractMpesaConfirmation } from '../../utils/mpesaMessage.js'
 
-export function ManualPaymentDialog({ busy = false, onClose, onSubmit }) {
+export function ManualPaymentDialog({ invoice, busy = false, onClose, onSubmit }) {
   const [amount, setAmount] = useState('')
   const [method, setMethod] = useState('CASH')
   const [paidAt, setPaidAt] = useState('')
@@ -56,7 +58,10 @@ export function ManualPaymentDialog({ busy = false, onClose, onSubmit }) {
 
   return (
     <Modal title="Record manual payment" onClose={onClose}>
-      <p className="modal-intro">This payment will be applied to the latest non-cancelled invoice.</p>
+      <p className="modal-intro">
+        {invoice && <>Record payment for <b>{customerName(invoice.reading?.customer) || 'customer'}</b> · {invoice.reading?.customer?.accountNumber || invoice.reading?.customerId || 'account unavailable'} · {formatMonth(invoice.billingMonth)}. </>}
+        This payment will be applied to the latest non-cancelled invoice.
+      </p>
       <form className="form-stack" onSubmit={handleSubmit}>
         <Field label="Paste M-Pesa confirmation message" hint="The message is used only to pre-fill fields for review. It is not saved or sent to the server.">
           <textarea

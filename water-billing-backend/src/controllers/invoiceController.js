@@ -25,7 +25,7 @@ export const getInvoiceById = async (req, res) => {
 export const getAllInvoices = async (_req, res) => {
     try {
         const invoices = await prisma.invoice.findMany({
-            orderBy: { createdAt: "desc" },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             include: {
                 reading: {
                     include: {

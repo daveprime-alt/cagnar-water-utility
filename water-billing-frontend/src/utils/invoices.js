@@ -32,6 +32,24 @@ export function latestReceivableBalance(invoices) {
   return Number(invoices[0]?.closingReceivableCents) || 0
 }
 
+export function latestNonCancelledInvoiceIds(invoices) {
+  const latestByCustomer = new Map()
+  for (const invoice of invoices) {
+    const customerId = invoice.reading?.customer?.id
+      || invoice.reading?.customerId
+      || invoice.customer?.id
+    if (!customerId || invoice.status === 'CANCELLED' || !invoice.id) continue
+
+    const createdAt = Date.parse(invoice.createdAt || '') || 0
+    const current = latestByCustomer.get(customerId)
+    if (!current || createdAt > current.createdAt
+      || (createdAt === current.createdAt && String(invoice.id).localeCompare(String(current.id)) > 0)) {
+      latestByCustomer.set(customerId, { id: invoice.id, createdAt })
+    }
+  }
+  return new Set([...latestByCustomer.values()].map((invoice) => invoice.id))
+}
+
 export function summarizeInvoices(invoices) {
   return invoices.reduce((summary, invoice) => {
     if (OPEN_INVOICE_STATUSES.has(invoice.status)) summary.openCount += 1
