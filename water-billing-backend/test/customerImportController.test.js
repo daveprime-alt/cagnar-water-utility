@@ -102,7 +102,7 @@ function createBillingPrisma(customer, existingReading = null) {
         async $queryRaw() {},
         user: {
             async findMany() {
-                return [customer];
+                return customer ? [customer] : [];
             },
             async findUnique() {
                 return null;
