@@ -116,27 +116,15 @@ export function ReadingsPage() {
           </div>}
         </>}
         {readingsQuery.isLoading || (role === 'READER' && readingsQuery.isFetching) ? <LoadingState label="Loading readings" /> : readingsQuery.error ? <ErrorState error={readingsQuery.error} onRetry={() => readingsQuery.refetch()} /> : !readings.length ? <EmptyState icon={Gauge} title="No readings available" description={role === 'ADMIN' ? 'Reading submissions will appear as field staff record them.' : 'No meter readings have been recorded for this month.'} action={<button className="button button-secondary" onClick={() => setShowForm(true)}><Plus size={15} /> Record a reading</button>} /> : !filteredReadings.length ? <div className="directory-empty">No readings match the selected consumer and month.</div> :
-<<<<<<< HEAD
           <div className="table-scroll mobile-stack-table"><table><thead><tr>{role === 'ADMIN' && <th>Billing month</th>}<th>Customer</th>{role === 'ADMIN' && <th>Previous reading</th>}<th>Reading</th><th>Consumption</th><th>Recorded</th>{role === 'ADMIN' && <th>Reading taken by</th>}<th>Review</th><th>Actions</th></tr></thead><tbody>{filteredReadings.map((reading) => <tr key={reading.id}>
             {role === 'ADMIN' && <td data-label="Billing month"><b>{reading.billingMonth || reading.billingPeriod ? formatMonth(reading.billingMonth || reading.billingPeriod) : readingMonth(reading) ? formatMonth(readingMonth(reading)) : 'Month not provided'}</b></td>}
-            <td data-label="Customer"><b>{reading.customer?.firstName ? `${reading.customer.firstName} ${reading.customer.lastName || ''}` : 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || 'Customer ID unavailable'}</small></td>
+            <td data-label="Customer"><b>{customerName(reading.customer) || reading.customerId || 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || 'Customer ID unavailable'}</small></td>
             {role === 'ADMIN' && <td data-label="Previous reading">{reading.previousReading ?? reading.previousMeterReading ?? reading.previousValue ?? '—'}</td>}
             <td data-label="Reading" className="money-cell">{reading.currentReading?.toLocaleString('en-KE') ?? '—'} units</td><td data-label="Consumption">{reading.consumptionUnits != null ? `${reading.consumptionUnits} units` : '—'}</td>
             <td data-label="Recorded">{reading.createdAt ? new Date(reading.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
             {role === 'ADMIN' && <td data-label="Reading taken by">{readingTaker(reading)}</td>}
             <td data-label="Review">{reading.usageReview?.onHold ? <span className="review-flag">Admin review</span> : <span className="review-clear">Clear</span>}</td>
             <td data-label="Actions"><div className="row-actions">{canEditReading(reading, role, userId, billingMonth) && <button className="button button-small button-secondary" onClick={() => { setEditing(reading); resetEdit({ currentReading: reading.currentReading }) }}>Edit</button>}{role === 'ADMIN' && <button className="button button-small button-quiet" onClick={() => setDeleting(reading)}>Delete</button>}</div></td>
-=======
-          <div className="table-scroll"><table><thead><tr>{role === 'ADMIN' && <th>Billing month</th>}<th>Customer</th>{role === 'ADMIN' && <th>Previous reading</th>}<th>Reading</th><th>Consumption</th><th>Recorded</th>{role === 'ADMIN' && <th>Reading taken by</th>}<th>Review</th><th>Actions</th></tr></thead><tbody>{filteredReadings.map((reading) => <tr key={reading.id}>
-            {role === 'ADMIN' && <td><b>{reading.billingMonth || reading.billingPeriod ? formatMonth(reading.billingMonth || reading.billingPeriod) : readingMonth(reading) ? formatMonth(readingMonth(reading)) : 'Month not provided'}</b></td>}
-            <td><b>{customerName(reading.customer) || reading.customerId || 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || 'Customer ID unavailable'}</small></td>
-            {role === 'ADMIN' && <td>{reading.previousReading ?? reading.previousMeterReading ?? reading.previousValue ?? '—'}</td>}
-            <td className="money-cell">{reading.currentReading?.toLocaleString('en-KE') ?? '—'} units</td><td>{reading.consumptionUnits != null ? `${reading.consumptionUnits} units` : '—'}</td>
-            <td>{reading.createdAt ? new Date(reading.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
-            {role === 'ADMIN' && <td>{readingTaker(reading)}</td>}
-            <td>{reading.usageReview?.onHold ? <span className="review-flag">Admin review</span> : <span className="review-clear">Clear</span>}</td>
-            <td><div className="row-actions">{canEditReading(reading, role, userId, billingMonth) && <button className="button button-small button-secondary" onClick={() => { setEditing(reading); resetEdit({ currentReading: reading.currentReading }) }}>Edit</button>}<button className="button button-small button-quiet" onClick={() => setDeleting(reading)}>Delete</button></div></td>
->>>>>>> c45727c (I found a data-shape mismatch: reading rows return a customer.name, while the UI expects firstName; invoice names are nested under reading.customer, but the UI looks at a top-level customer. I’ll align the display with the actual response fields and ensure invoice responses include full name/account details)
           </tr>)}</tbody></table></div>}
       </section>
       <aside className="bento-card span-1 reading-side">
@@ -158,10 +146,7 @@ export function ReadingsPage() {
             setValue('customerId', customer.id, { shouldDirty: true, shouldValidate: true })
           }}
         />
-<<<<<<< HEAD
-=======
         {selectedCustomer && <div className="notice notice-success"><Check size={16} /><div><strong>{customerName(selectedCustomer)}</strong><p>{selectedCustomer.accountNumber || 'Consumer account'} · {selectedCustomer.phoneNumber || 'Phone not listed'}</p></div></div>}
->>>>>>> c45727c (I found a data-shape mismatch: reading rows return a customer.name, while the UI expects firstName; invoice names are nested under reading.customer, but the UI looks at a top-level customer. I’ll align the display with the actual response fields and ensure invoice responses include full name/account details)
         {errors.customerId?.message && <div className="field-error-text" role="alert">{errors.customerId.message}</div>}
         <Field label="Reading" hint="Whole number, 0–99,999 units." error={errors.currentReading?.message}><input type="number" min="0" max="99999" step="1" inputMode="numeric" placeholder="e.g. 12345" {...register('currentReading')} /></Field>
         {recordMutation.error && <ErrorState error={recordMutation.error} />}
