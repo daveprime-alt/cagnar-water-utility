@@ -31,10 +31,11 @@ export const getAllInvoices = async (_req, res) => {
                     include: {
                         customer: {
                             select: {
+                                id: true,
+                                accountNumber: true,
                                 firstName: true,
+                                middleName: true,
                                 lastName: true,
-                                phoneNumber: true,
-                                location: true,
                             },
                         },
                     },

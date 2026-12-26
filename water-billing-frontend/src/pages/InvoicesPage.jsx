@@ -4,8 +4,13 @@ import { Clock3, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, formatKes, formatMonth, isMpesaEnabled } from '../services/api.js'
 import { useAuthStore } from '../stores/authStore.js'
+<<<<<<< HEAD
 import { getMessage } from '../utils/formatters.js'
 import { invoiceUsageLabel, isInvoiceOverdue, latestReceivableBalance, summarizeInvoices } from '../utils/invoices.js'
+=======
+import { customerName, getMessage } from '../utils/formatters.js'
+import { invoiceUsageLabel, latestReceivableBalance, summarizeInvoices } from '../utils/invoices.js'
+>>>>>>> c45727c (I found a data-shape mismatch: reading rows return a customer.name, while the UI expects firstName; invoice names are nested under reading.customer, but the UI looks at a top-level customer. I’ll align the display with the actual response fields and ensure invoice responses include full name/account details)
 import { notifyError } from '../utils/notifications.js'
 import { ConfirmDialog, EmptyState, ErrorState, LoadingState, Modal, PageTitle, StatusBadge } from '../components/ui/index.jsx'
 import { PaymentDialog } from '../components/invoices/PaymentDialog.jsx'
@@ -96,6 +101,7 @@ export function InvoicesPage() {
       <section className="bento-card span-3 invoice-main">
         <div className="card-heading"><div><div className="eyebrow">{role === 'ADMIN' ? 'INVOICE REGISTER' : 'YOUR BILLS'}</div><h3>{role === 'ADMIN' ? 'Invoices in register' : 'Bill history'}</h3></div><button className="icon-button" aria-label="Refresh invoices" onClick={() => invoicesQuery.refetch()}><RefreshCw size={16} /></button></div>
         {invoicesQuery.isLoading ? <LoadingState label="Loading invoices" /> : invoicesQuery.error ? <ErrorState error={invoicesQuery.error} onRetry={() => invoicesQuery.refetch()} /> : !invoices.length ? <EmptyState title="No invoices found" description={role === 'ADMIN' ? 'Invoices will appear when readings are processed.' : 'Your invoices will appear here once they have been generated.'} /> :
+<<<<<<< HEAD
           <div className="table-scroll mobile-stack-table"><table><thead><tr>{role === 'ADMIN' && <th>Customer</th>}<th>Billing period</th>{role === 'CONSUMER' && <th>Usage</th>}<th>Due date</th><th>Current bill</th><th>Amount paid</th><th>Balance</th><th>Status</th><th>Action</th></tr></thead><tbody>{invoices.map((invoice) => {
             const overdue = isInvoiceOverdue(invoice)
             return <tr key={invoice.id}>
@@ -108,6 +114,15 @@ export function InvoicesPage() {
             <td data-label="Balance" className={`money-cell${overdue ? ' overdue-balance' : ''}`}>{formatKes(invoice.balanceCents ?? invoice.closingReceivableCents)}</td>
             <td data-label="Status"><StatusBadge status={invoice.status} overdue={overdue} /></td>
             <td data-label="Action">{role === 'CONSUMER' && invoice.status === 'UNPAID' && isMpesaEnabled() ? <button className="button button-small button-primary" disabled={payMutation.isPending} onClick={() => setPaymentId(invoice.id)}>Pay now</button> :
+=======
+          <div className="table-scroll"><table><thead><tr>{role === 'ADMIN' && <th>Customer</th>}<th>Billing period</th>{role === 'CONSUMER' && <th>Usage</th>}<th>Due date</th><th>Current bill</th><th>Amount paid</th><th>Balance</th><th>Status</th><th>Action</th></tr></thead><tbody>{invoices.map((invoice) => <tr key={invoice.id}>
+            {role === 'ADMIN' && <td><b>{customerName(invoice.customer) || customerName(invoice.reading?.customer) || 'Customer'}</b><small className="table-subtext">{invoice.customer?.accountNumber || invoice.reading?.customer?.accountNumber || '—'}</small></td>}
+            <td><b>{formatMonth(invoice.billingMonth)}</b><small className="table-subtext">{String(invoice.id).slice(0, 8)}</small></td>
+            {role === 'CONSUMER' && <td>{invoiceUsageLabel(invoice.consumptionUnits)}</td>}
+            <td>{invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString('en-KE') : '—'}</td>
+            <td>{formatKes(invoice.currentBillCents)}</td><td>{invoice.amountPaidCents == null ? 'Unknown' : formatKes(invoice.amountPaidCents)}</td><td className="money-cell">{formatKes(invoice.balanceCents ?? invoice.closingReceivableCents)}</td><td><StatusBadge status={invoice.status} /></td>
+            <td>{role === 'CONSUMER' && invoice.status === 'UNPAID' && isMpesaEnabled() ? <button className="button button-small button-primary" disabled={payMutation.isPending} onClick={() => setPaymentId(invoice.id)}>Pay now</button> :
+>>>>>>> c45727c (I found a data-shape mismatch: reading rows return a customer.name, while the UI expects firstName; invoice names are nested under reading.customer, but the UI looks at a top-level customer. I’ll align the display with the actual response fields and ensure invoice responses include full name/account details)
               role === 'ADMIN' ? <div className="table-actions">
                 {latestNonCancelled?.id === invoice.id && invoice.status === 'UNPAID' && <button className="button button-small button-primary" onClick={() => setManualPaymentId(invoice.id)}>Record payment</button>}
                 {latestNonCancelled?.id === invoice.id && invoice.status === 'PENDING_PAYMENT' && <button className="button button-small button-secondary" onClick={() => {

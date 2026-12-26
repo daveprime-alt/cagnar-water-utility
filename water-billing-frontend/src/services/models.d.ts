@@ -56,6 +56,12 @@ export interface ProfileUpdateRequest {
   location?: string | null
 }
 
+export type CustomerReference = Partial<
+  Pick<UserProfile, 'id' | 'accountNumber' | 'firstName' | 'middleName' | 'lastName'>
+> & {
+  name?: string | null
+}
+
 export interface Invoice {
   id: string
   currentBillCents: number
@@ -69,7 +75,10 @@ export interface Invoice {
   billingMonth: string
   dueDate?: string | null
   createdAt?: string
-  customer?: Pick<UserProfile, 'id' | 'accountNumber' | 'firstName' | 'lastName'>
+  customer?: CustomerReference
+  reading?: {
+    customer?: CustomerReference
+  }
 }
 
 export interface MeterReading {
@@ -90,7 +99,7 @@ export interface MeterReading {
   createdBy?: string | Pick<UserProfile, 'id' | 'firstName' | 'middleName' | 'lastName'> | null
   meterReader?: string | Pick<UserProfile, 'id' | 'firstName' | 'middleName' | 'lastName'> | null
   recorder?: string | Pick<UserProfile, 'id' | 'firstName' | 'middleName' | 'lastName'> | null
-  customer?: Pick<UserProfile, 'id' | 'accountNumber' | 'firstName' | 'lastName'>
+  customer?: CustomerReference
   usageReview?: {
     onHold: boolean
     averageUnits?: number | null

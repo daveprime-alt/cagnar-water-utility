@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import { api, formatMonth } from '../services/api.js'
 import { useAuthStore } from '../stores/authStore.js'
 import { useReadingsQuery } from '../hooks/useReadingsQuery.js'
-import { getMessage } from '../utils/formatters.js'
+import { customerName, getMessage } from '../utils/formatters.js'
 import { notifyError } from '../utils/notifications.js'
 import { canEditReading, currentUtcBillingMonth, readingUpdateErrorMessage, readingsForDisplay } from '../utils/readings.js'
 import { ConfirmDialog, EmptyState, ErrorState, Field, LoadingState, Modal, PageTitle } from '../components/ui/index.jsx'
@@ -63,8 +63,8 @@ export function ReadingsPage() {
       if (id && !byId.has(id)) byId.set(id, { ...reading.customer, id, accountNumber: reading.customer?.accountNumber || id })
     })
     return [...byId.values()].sort((a, b) => {
-      const nameA = `${a.firstName || ''} ${a.lastName || ''} ${a.accountNumber || ''}`
-      const nameB = `${b.firstName || ''} ${b.lastName || ''} ${b.accountNumber || ''}`
+      const nameA = `${customerName(a) || ''} ${a.accountNumber || ''}`
+      const nameB = `${customerName(b) || ''} ${b.accountNumber || ''}`
       return nameA.localeCompare(nameB)
     })
   }, [readings])
@@ -106,16 +106,17 @@ export function ReadingsPage() {
         <div className="card-heading"><div><div className="eyebrow">{role === 'ADMIN' ? 'ALL BILLING PERIODS' : 'CURRENT BILLING PERIOD'}</div><h3>{role === 'ADMIN' ? 'Consumer consumption history' : 'Reading activity'}</h3></div><button className="icon-button" aria-label="Refresh readings" onClick={() => readingsQuery.refetch()}><RefreshCw size={16} /></button></div>
         {role === 'ADMIN' && <>
           <div className="reading-history-filters">
-            <label><span>Consumer</span><select value={consumerFilter} onChange={(event) => setConsumerFilter(event.target.value)}><option value="">All consumers</option>{consumers.map((consumer) => <option key={consumer.id} value={consumer.id}>{[consumer.firstName, consumer.lastName].filter(Boolean).join(' ') || 'Consumer'} · {consumer.accountNumber || consumer.id}</option>)}</select></label>
+            <label><span>Consumer</span><select value={consumerFilter} onChange={(event) => setConsumerFilter(event.target.value)}><option value="">All consumers</option>{consumers.map((consumer) => <option key={consumer.id} value={consumer.id}>{customerName(consumer) || 'Consumer'} · {consumer.accountNumber || consumer.id}</option>)}</select></label>
             <label><span>Billing month</span><select value={monthFilter} onChange={(event) => setMonthFilter(event.target.value)}><option value="">All available months</option>{months.map((month) => <option key={month} value={month}>{formatMonth(month)}</option>)}</select></label>
           </div>
           {consumerFilter && <div className="reading-history-summary">
-            <div><span>Consumer</span><b>{[selectedConsumer?.firstName, selectedConsumer?.lastName].filter(Boolean).join(' ') || selectedConsumer?.accountNumber || consumerFilter}</b></div>
+            <div><span>Consumer</span><b>{customerName(selectedConsumer) || selectedConsumer?.accountNumber || consumerFilter}</b></div>
             <div><span>Recorded months</span><b>{recordedMonthCount}</b></div>
             <div><span>Total recorded consumption{monthFilter ? ` · ${formatMonth(monthFilter)}` : ''}</span><b>{selectedConsumption.toLocaleString('en-KE')} units</b></div>
           </div>}
         </>}
         {readingsQuery.isLoading || (role === 'READER' && readingsQuery.isFetching) ? <LoadingState label="Loading readings" /> : readingsQuery.error ? <ErrorState error={readingsQuery.error} onRetry={() => readingsQuery.refetch()} /> : !readings.length ? <EmptyState icon={Gauge} title="No readings available" description={role === 'ADMIN' ? 'Reading submissions will appear as field staff record them.' : 'No meter readings have been recorded for this month.'} action={<button className="button button-secondary" onClick={() => setShowForm(true)}><Plus size={15} /> Record a reading</button>} /> : !filteredReadings.length ? <div className="directory-empty">No readings match the selected consumer and month.</div> :
+<<<<<<< HEAD
           <div className="table-scroll mobile-stack-table"><table><thead><tr>{role === 'ADMIN' && <th>Billing month</th>}<th>Customer</th>{role === 'ADMIN' && <th>Previous reading</th>}<th>Reading</th><th>Consumption</th><th>Recorded</th>{role === 'ADMIN' && <th>Reading taken by</th>}<th>Review</th><th>Actions</th></tr></thead><tbody>{filteredReadings.map((reading) => <tr key={reading.id}>
             {role === 'ADMIN' && <td data-label="Billing month"><b>{reading.billingMonth || reading.billingPeriod ? formatMonth(reading.billingMonth || reading.billingPeriod) : readingMonth(reading) ? formatMonth(readingMonth(reading)) : 'Month not provided'}</b></td>}
             <td data-label="Customer"><b>{reading.customer?.firstName ? `${reading.customer.firstName} ${reading.customer.lastName || ''}` : 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || 'Customer ID unavailable'}</small></td>
@@ -125,6 +126,17 @@ export function ReadingsPage() {
             {role === 'ADMIN' && <td data-label="Reading taken by">{readingTaker(reading)}</td>}
             <td data-label="Review">{reading.usageReview?.onHold ? <span className="review-flag">Admin review</span> : <span className="review-clear">Clear</span>}</td>
             <td data-label="Actions"><div className="row-actions">{canEditReading(reading, role, userId, billingMonth) && <button className="button button-small button-secondary" onClick={() => { setEditing(reading); resetEdit({ currentReading: reading.currentReading }) }}>Edit</button>}{role === 'ADMIN' && <button className="button button-small button-quiet" onClick={() => setDeleting(reading)}>Delete</button>}</div></td>
+=======
+          <div className="table-scroll"><table><thead><tr>{role === 'ADMIN' && <th>Billing month</th>}<th>Customer</th>{role === 'ADMIN' && <th>Previous reading</th>}<th>Reading</th><th>Consumption</th><th>Recorded</th>{role === 'ADMIN' && <th>Reading taken by</th>}<th>Review</th><th>Actions</th></tr></thead><tbody>{filteredReadings.map((reading) => <tr key={reading.id}>
+            {role === 'ADMIN' && <td><b>{reading.billingMonth || reading.billingPeriod ? formatMonth(reading.billingMonth || reading.billingPeriod) : readingMonth(reading) ? formatMonth(readingMonth(reading)) : 'Month not provided'}</b></td>}
+            <td><b>{customerName(reading.customer) || reading.customerId || 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || 'Customer ID unavailable'}</small></td>
+            {role === 'ADMIN' && <td>{reading.previousReading ?? reading.previousMeterReading ?? reading.previousValue ?? '—'}</td>}
+            <td className="money-cell">{reading.currentReading?.toLocaleString('en-KE') ?? '—'} units</td><td>{reading.consumptionUnits != null ? `${reading.consumptionUnits} units` : '—'}</td>
+            <td>{reading.createdAt ? new Date(reading.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
+            {role === 'ADMIN' && <td>{readingTaker(reading)}</td>}
+            <td>{reading.usageReview?.onHold ? <span className="review-flag">Admin review</span> : <span className="review-clear">Clear</span>}</td>
+            <td><div className="row-actions">{canEditReading(reading, role, userId, billingMonth) && <button className="button button-small button-secondary" onClick={() => { setEditing(reading); resetEdit({ currentReading: reading.currentReading }) }}>Edit</button>}<button className="button button-small button-quiet" onClick={() => setDeleting(reading)}>Delete</button></div></td>
+>>>>>>> c45727c (I found a data-shape mismatch: reading rows return a customer.name, while the UI expects firstName; invoice names are nested under reading.customer, but the UI looks at a top-level customer. I’ll align the display with the actual response fields and ensure invoice responses include full name/account details)
           </tr>)}</tbody></table></div>}
       </section>
       <aside className="bento-card span-1 reading-side">
@@ -146,6 +158,10 @@ export function ReadingsPage() {
             setValue('customerId', customer.id, { shouldDirty: true, shouldValidate: true })
           }}
         />
+<<<<<<< HEAD
+=======
+        {selectedCustomer && <div className="notice notice-success"><Check size={16} /><div><strong>{customerName(selectedCustomer)}</strong><p>{selectedCustomer.accountNumber || 'Consumer account'} · {selectedCustomer.phoneNumber || 'Phone not listed'}</p></div></div>}
+>>>>>>> c45727c (I found a data-shape mismatch: reading rows return a customer.name, while the UI expects firstName; invoice names are nested under reading.customer, but the UI looks at a top-level customer. I’ll align the display with the actual response fields and ensure invoice responses include full name/account details)
         {errors.customerId?.message && <div className="field-error-text" role="alert">{errors.customerId.message}</div>}
         <Field label="Reading" hint="Whole number, 0–99,999 units." error={errors.currentReading?.message}><input type="number" min="0" max="99999" step="1" inputMode="numeric" placeholder="e.g. 12345" {...register('currentReading')} /></Field>
         {recordMutation.error && <ErrorState error={recordMutation.error} />}

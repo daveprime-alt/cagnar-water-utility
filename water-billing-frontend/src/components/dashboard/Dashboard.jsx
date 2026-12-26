@@ -7,8 +7,13 @@ import { api, formatKes, formatMonth, isMpesaEnabled } from '../../services/api.
 import { useAuthStore } from '../../stores/authStore.js'
 import { useReadingsQuery } from '../../hooks/useReadingsQuery.js'
 import { readingsForDisplay } from '../../utils/readings.js'
+<<<<<<< HEAD
 import { invoiceUsageLabel, isInvoiceOverdue, summarizeInvoices } from '../../utils/invoices.js'
 import { getMessage } from '../../utils/formatters.js'
+=======
+import { invoiceUsageLabel, summarizeInvoices } from '../../utils/invoices.js'
+import { customerName, getMessage } from '../../utils/formatters.js'
+>>>>>>> c45727c (I found a data-shape mismatch: reading rows return a customer.name, while the UI expects firstName; invoice names are nested under reading.customer, but the UI looks at a top-level customer. I’ll align the display with the actual response fields and ensure invoice responses include full name/account details)
 import { notifyError } from '../../utils/notifications.js'
 import { EmptyState, ErrorState, LoadingState, PageTitle, StatusBadge } from '../ui/index.jsx'
 import { PaymentDialog } from '../invoices/PaymentDialog.jsx'
@@ -159,5 +164,9 @@ export function ReadingTable({ readings, loading, error, retry }) {
   if (loading) return <LoadingState label="Loading reading history" />
   if (error) return <ErrorState error={error} onRetry={retry} />
   if (!readings.length) return <EmptyState icon={Gauge} title="No readings this month" description="Meter readings you record will appear in this field log." />
+<<<<<<< HEAD
   return <div className="table-scroll mobile-stack-table"><table><thead><tr><th>Customer</th><th>Reading</th><th>Recorded</th><th>Review</th></tr></thead><tbody>{readings.map((reading) => <tr key={reading.id}><td data-label="Customer"><b>{reading.customer?.firstName ? `${reading.customer.firstName} ${reading.customer.lastName || ''}` : reading.customerId || 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || '—'}</small></td><td data-label="Reading" className="money-cell">{reading.currentReading?.toLocaleString('en-KE') ?? '—'} units</td><td data-label="Recorded">{reading.createdAt ? new Date(reading.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }) : '—'}</td><td data-label="Review">{reading.usageReview?.onHold ? <span className="review-flag">Review</span> : <span className="review-clear">Clear</span>}</td></tr>)}</tbody></table></div>
+=======
+  return <div className="table-scroll"><table><thead><tr><th>Customer</th><th>Reading</th><th>Recorded</th><th>Review</th></tr></thead><tbody>{readings.map((reading) => <tr key={reading.id}><td><b>{customerName(reading.customer) || reading.customerId || 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || '—'}</small></td><td className="money-cell">{reading.currentReading?.toLocaleString('en-KE') ?? '—'} units</td><td>{reading.createdAt ? new Date(reading.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short' }) : '—'}</td><td>{reading.usageReview?.onHold ? <span className="review-flag">Review</span> : <span className="review-clear">Clear</span>}</td></tr>)}</tbody></table></div>
+>>>>>>> c45727c (I found a data-shape mismatch: reading rows return a customer.name, while the UI expects firstName; invoice names are nested under reading.customer, but the UI looks at a top-level customer. I’ll align the display with the actual response fields and ensure invoice responses include full name/account details)
 }
