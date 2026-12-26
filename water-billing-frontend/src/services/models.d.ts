@@ -64,7 +64,7 @@ export interface Invoice {
   paymentCreditsCents: number
   kplcAdjustmentCents: number
   closingReceivableCents: number
-  unitRateCents: number
+  unitRateCents?: number | null
   status: InvoiceStatus
   billingMonth: string
   dueDate?: string | null

@@ -57,6 +57,7 @@ export async function parseCustomerWorkbook(buffer) {
     worksheet.eachRow({ includeEmpty: true }, (row) => {
         rows.push(row.values.slice(1).map((value) => {
             if (value && typeof value === "object" && "text" in value) return value.text;
+            if (value && typeof value === "object" && "result" in value) return value.result ?? "";
             if (value instanceof Date) return value.toISOString();
             return value ?? "";
         }));
