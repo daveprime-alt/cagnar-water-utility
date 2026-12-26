@@ -50,10 +50,8 @@ function AuthRouter() {
   if (user && mustChangePassword) {
     return (
       <Routes>
-        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
-        <Route path="/" element={<AppShell />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/change-password" replace />} />
       </Routes>
     )
   }

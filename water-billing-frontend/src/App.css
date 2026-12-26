@@ -3518,10 +3518,97 @@ td b {
   .privacy-content {
     padding: 20px 17px;
   }
-
   .privacy-content > p,
   .privacy-content section p,
   .privacy-content li {
     font-size: 0.875rem;
   }
+}
+
+.app-shell.role-consumer {
+  --role-accent: #047857;
+  --role-tint: #e8f5ee;
+  --role-secondary: #1769aa;
+  --role-secondary-tint: #eaf4fb;
+  --brand-emerald: #047857;
+  --brand-emerald-tint: #e8f5ee;
+}
+
+.app-shell.role-reader {
+  --role-accent: #047857;
+  --role-tint: #e8f5ee;
+  --role-secondary: #be123c;
+  --role-secondary-tint: #fff0f3;
+  --role-reader-accent: #047857;
+  --brand-emerald: #047857;
+  --brand-emerald-tint: #e8f5ee;
+  --red: #be123c;
+}
+
+.app-toaster.role-consumer,
+.app-toaster.role-reader {
+  --toast-accent: #047857;
+  --toast-tint: #e8f5ee;
+}
+
+.app-shell.role-consumer .text-link,
+.app-shell.role-consumer .role-chip {
+  color: var(--role-secondary);
+}
+
+.app-shell.role-consumer .role-chip {
+  background: var(--role-secondary-tint);
+}
+
+.app-shell.role-consumer .quick-link-icon {
+  color: var(--role-secondary);
+  background: var(--role-secondary-tint);
+}
+
+.app-shell.role-consumer .button-secondary:hover:not(:disabled) {
+  color: var(--role-secondary);
+  border-color: color-mix(in srgb, var(--role-secondary) 40%, white);
+}
+
+.app-shell.role-reader .text-link,
+.app-shell.role-reader .role-chip {
+  color: var(--role-secondary);
+}
+
+.app-shell.role-reader .role-chip {
+  background: var(--role-secondary-tint);
+}
+
+.app-shell.role-reader .quick-link-icon {
+  color: var(--role-secondary);
+  background: var(--role-secondary-tint);
+}
+
+.app-shell.role-reader .button-secondary:hover:not(:disabled) {
+  color: var(--role-secondary);
+  border-color: color-mix(in srgb, var(--role-secondary) 40%, white);
+}
+
+.app-shell.role-reader .button-danger {
+  color: var(--role-secondary);
+  border-color: color-mix(in srgb, var(--role-secondary) 28%, white);
+}
+
+.auth-layout-compact.role-consumer {
+  --role-accent: #047857;
+  --role-tint: #e8f5ee;
+  --role-secondary: #1769aa;
+}
+
+.auth-layout-compact.role-reader {
+  --role-accent: #047857;
+  --role-tint: #e8f5ee;
+  --role-secondary: #be123c;
+  --red: #be123c;
+}
+
+.auth-layout-compact.role-reader .notice-warning {
+  color: #9f1239;
+  background: #fff0f3;
+  border-color: #f3c4d0;
 }

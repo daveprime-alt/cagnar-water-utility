@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod/v3'
-import { AlertCircle, ArrowRight, Home, LoaderCircle, Droplets } from 'lucide-react'
+import { AlertCircle, ArrowRight, LoaderCircle, Droplets } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '../services/api.js'
 import { useAuthStore } from '../stores/authStore.js'
@@ -44,7 +44,9 @@ export function ChangePasswordPage() {
   return (
     <div className={`auth-layout auth-layout-compact ${roleClass}`}>
       <section className="auth-panel">
-        <Link to="/" className="brand auth-brand"><span className="brand-mark"><Droplets size={21} /></span><span><b>Cagnar Farm</b></span></Link>
+        {mustChangePassword
+          ? <span className="brand auth-brand"><span className="brand-mark"><Droplets size={21} /></span><span><b>Cagnar Farm</b></span></span>
+          : <Link to="/" className="brand auth-brand"><span className="brand-mark"><Droplets size={21} /></span><span><b>Cagnar Farm</b></span></Link>}
         <div className="auth-content">
           <h1>{mustChangePassword ? 'Set a new password' : 'Change your password'}</h1>
           {mustChangePassword && <p className="auth-lede">Replace your temporary password to continue.</p>}
@@ -54,7 +56,6 @@ export function ChangePasswordPage() {
             <Field label="New password" hint="At least 8 characters; maximum 72 UTF-8 bytes." error={errors.newPassword?.message}><PasswordInput autoComplete="new-password" {...register('newPassword')} /></Field>
             <Field label="Confirm new password" error={errors.confirmPassword?.message}><PasswordInput autoComplete="new-password" {...register('confirmPassword')} /></Field>
             <button className="button button-primary button-full" disabled={mutation.isPending}>{mutation.isPending ? <><LoaderCircle size={16} className="spin" /> Saving password</> : <>Update password <ArrowRight size={16} /></>}</button>
-            {mustChangePassword && <Link className="button button-secondary button-full" to="/"><Home size={16} /> Back to home</Link>}
           </form>
         </div>
         <div className="auth-footer"><span>© {new Date().getFullYear()} Cagnar Farm. All rights reserved.</span></div>
