@@ -223,7 +223,13 @@ export const recordNewReading = async (req, res) => {
                     reading: {
                         include: {
                             customer: {
-                            select: { firstName: true, phoneNumber: true },
+                                select: {
+                                    firstName: true,
+                                    middleName: true,
+                                    lastName: true,
+                                    accountNumber: true,
+                                    phoneNumber: true,
+                                },
                             },
                         },
                     },
@@ -278,9 +284,18 @@ export const recordNewReading = async (req, res) => {
                     notificationType: "new_bill",
                     deduplicationKey: `new-bill:${invoice.id}`,
                     templateData: {
+                        customerName: [
+                            invoice.reading.customer.firstName,
+                            invoice.reading.customer.middleName,
+                            invoice.reading.customer.lastName,
+                        ].filter(Boolean).join(" "),
+                        accountNumber: invoice.reading.customer.accountNumber,
                         billingMonth: billingMonthStr,
                         amountCents: totals.closingReceivableCents,
                         dueDate: formatNairobiDate(dueDate),
+                        previousReading: reading.previousReading,
+                        currentReading: reading.currentReading,
+                        consumptionUnits: reading.unitsConsumed,
                     },
                 });
             }

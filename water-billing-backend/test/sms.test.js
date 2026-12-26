@@ -22,14 +22,30 @@ function response() {
     };
 }
 
-test("SMS templates use the agreed brand, essential payment details, and sign-in link", () => {
+test("new bill SMS includes the customer statement details and payment instructions", () => {
     assert.equal(
         buildSmsMessage("new_bill", {
+            customerName: "Francis Owino",
+            accountNumber: "WA 1058",
             billingMonth: "2026-10",
-            amountCents: 12500,
-            dueDate: "2026-11-09",
-        }, TEST_PORTAL),
-        "CAGNAR FARMS: 2026-10 water bill: KSh 125.00, due 2026-11-09. Pay: https://billing.example/sign-in",
+            previousReading: 34,
+            currentReading: 37,
+            consumptionUnits: 3,
+            amountCents: 30564,
+            dueDate: "2026-11-16",
+        }),
+        [
+            "Dear FRANCIS OWINO",
+            "Acc No: WA 1058",
+            "Period: OCT-2026",
+            "Prev Read: 34",
+            "Cur Read: 37",
+            "Consumption: 3",
+            "Total Monthly Bill:Ksh 305.64",
+            "Due Date: 11/16/2026",
+            "Mpesa -BUY GOODS - TILL NO. 9361245",
+            "CAGNAR FARM",
+        ].join("\n"),
     );
     assert.equal(
         buildSmsMessage("payment_receipt", { amountCents: 12500, receiptCode: "ABC123" }),
