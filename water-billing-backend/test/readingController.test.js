@@ -21,6 +21,46 @@ function createResponse() {
     };
 }
 
+function createDeletePrisma(readings, { paymentAllocation = null, originatingDeficit = null } = {}) {
+    const deletedReadingIds = [];
+    return {
+        deletedReadingIds,
+        meterReading: {
+            async findUnique() {
+                return { customerId: "consumer-1" };
+            },
+        },
+        async $transaction(work) {
+            return work({
+                async $queryRaw() {},
+                meterReading: {
+                    async findMany() {
+                        return readings;
+                    },
+                    async delete({ where }) {
+                        deletedReadingIds.push(where.id);
+                    },
+                },
+                invoice: {
+                    async findUnique({ where }) {
+                        return readings.find((reading) => reading.invoice?.id === where.id)?.invoice ?? null;
+                    },
+                },
+                paymentAllocation: {
+                    async findFirst() {
+                        return paymentAllocation;
+                    },
+                },
+                ledgerDeficit: {
+                    async findFirst() {
+                        return originatingDeficit;
+                    },
+                },
+            });
+        },
+    };
+}
+
 test("meter readers cannot delete readings", async () => {
     let databaseAccessed = false;
     const handler = createDeleteReadingHandler({
@@ -40,6 +80,76 @@ test("meter readers cannot delete readings", async () => {
     assert.equal(res.statusCode, 403);
     assert.match(res.body.error, /administrators/i);
     assert.equal(databaseAccessed, false);
+});
+
+test("admin can delete a reading with an eligible unpaid invoice", async () => {
+    const invoice = {
+        id: "invoice-1",
+        status: "UNPAID",
+        paymentCreditsCents: 0,
+        payments: [],
+        mpesaTransactions: [],
+        creditApplications: [],
+        deficitApplications: [],
+    };
+    const prisma = createDeletePrisma([{
+        id: "reading-1",
+        customerId: "consumer-1",
+        invoice,
+    }]);
+    const res = createResponse();
+
+    await createDeleteReadingHandler(prisma)(
+        { params: { id: "reading-1" }, user: { id: "admin-1", role: "ADMIN" } },
+        res,
+    );
+
+    assert.equal(res.statusCode, 200);
+    assert.match(res.body.message, /reading and its invoice deleted/i);
+    assert.deepEqual(prisma.deletedReadingIds, ["reading-1"]);
+});
+
+test("admin cannot delete a reading with invoice payment history", async () => {
+    const prisma = createDeletePrisma([{
+        id: "reading-1",
+        customerId: "consumer-1",
+        invoice: {
+            id: "invoice-1",
+            status: "UNPAID",
+            paymentCreditsCents: 0,
+            payments: [{ id: "payment-1" }],
+            mpesaTransactions: [],
+            creditApplications: [],
+            deficitApplications: [],
+        },
+    }]);
+    const res = createResponse();
+
+    await createDeleteReadingHandler(prisma)(
+        { params: { id: "reading-1" }, user: { id: "admin-1", role: "ADMIN" } },
+        res,
+    );
+
+    assert.equal(res.statusCode, 409);
+    assert.match(res.body.error, /payment or ledger history/i);
+    assert.deepEqual(prisma.deletedReadingIds, []);
+});
+
+test("admin cannot delete a reading while a later reading depends on it", async () => {
+    const prisma = createDeletePrisma([
+        { id: "reading-1", customerId: "consumer-1", invoice: null },
+        { id: "reading-2", customerId: "consumer-1", invoice: null },
+    ]);
+    const res = createResponse();
+
+    await createDeleteReadingHandler(prisma)(
+        { params: { id: "reading-1" }, user: { id: "admin-1", role: "ADMIN" } },
+        res,
+    );
+
+    assert.equal(res.statusCode, 409);
+    assert.match(res.body.error, /later reading depends/i);
+    assert.deepEqual(prisma.deletedReadingIds, []);
 });
 
 const NOW = new Date("2026-10-26T20:00:00.000Z");

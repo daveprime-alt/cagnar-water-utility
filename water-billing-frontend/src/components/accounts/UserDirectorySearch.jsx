@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
-import { MoreHorizontal, Search } from 'lucide-react'
+import { MapPin, MoreHorizontal, Search, ShieldCheck, UserRound } from 'lucide-react'
 import { api } from '../../services/api.js'
 import { ErrorState, LoadingState } from '../ui/index.jsx'
 
@@ -30,6 +30,7 @@ export function UserDirectorySearch({
   const [showConsumerPicker, setShowConsumerPicker] = useState(true)
   const [openMenuId, setOpenMenuId] = useState(null)
   const [menuPosition, setMenuPosition] = useState(null)
+  const [selectedUser, setSelectedUser] = useState(null)
   const openMenuRef = useRef(null)
 
   useEffect(() => {
@@ -108,9 +109,18 @@ export function UserDirectorySearch({
   const pageCount = locationFilter ? Math.ceil(filteredUsers.length / pageSize) : directoryQuery.data?.totalPages
   const users = locationFilter ? filteredUsers.slice((page - 1) * pageSize, page * pageSize) : filteredUsers
   const menuUser = users.find((user) => user.id === openMenuId)
+  const displayedUser = selectedUser?.id === selectedId
+    ? selectedUser
+    : users.find((user) => user.id === selectedId)
   const hasNextPage = locationFilter
     ? page < pageCount
     : Boolean(directoryQuery.data?.hasNextPage)
+
+  const selectUser = (user) => {
+    setSelectedUser(user)
+    onSelect?.(user)
+    if (locationFilter) setShowConsumerPicker(false)
+  }
 
   return (
     <div className="user-directory">
@@ -175,13 +185,14 @@ export function UserDirectorySearch({
                     <tr key={user.id}>
                       <td data-label="Name">
                         {onSelect && locationFilter
-                          ? <button type="button" className="directory-consumer-select" onClick={() => {
-                            onSelect(user)
-                            setShowConsumerPicker(false)
-                          }} aria-label={`Select ${[user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || 'unnamed consumer'}`}>
+                          ? <button type="button" className="directory-consumer-select" onClick={() => selectUser(user)} aria-label={`View ${[user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || 'unnamed consumer'}`}>
                             <b>{[user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || 'Unnamed user'}</b>
                           </button>
-                          : <b>{[user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || 'Unnamed user'}</b>}
+                          : <div className="directory-user-name">
+                            {onSelect
+                              ? <button type="button" className="directory-consumer-select" onClick={() => selectUser(user)}>{[user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || 'Unnamed user'}</button>
+                              : <b>{[user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || 'Unnamed user'}</b>}
+                          </div>}
                         <small className="table-subtext">{user.location || user.id}</small>
                       </td>
                       <td data-label="Account">{user.accountNumber || '—'}</td>
@@ -189,7 +200,7 @@ export function UserDirectorySearch({
                       <td data-label="Role"><span className="role-chip">{roleNames[user.role] || user.role}</span></td>
                       {(onSelect || onResetPassword || onPhoneUpdate || onPhoneRemove || onDelete) && <td data-label="Actions">
                         {locationFilter
-                          ? <button className={`button button-small ${selectedId === user.id ? 'button-primary' : 'button-secondary'}`} onClick={() => onSelect?.(user)}>{selectedId === user.id ? 'Selected' : 'Select'}</button>
+                          ? <button type="button" className={`button button-small ${selectedId === user.id ? 'button-primary' : 'button-secondary'}`} onClick={() => selectUser(user)}>{selectedId === user.id ? 'Selected' : 'View'}</button>
                           : <div className="user-row-menu">
                             <button
                               type="button"
@@ -229,13 +240,31 @@ export function UserDirectorySearch({
           ref={openMenuRef}
           style={{ top: menuPosition.top, right: menuPosition.right }}
         >
-          {onSelect && <button type="button" role="menuitem" onClick={() => { onSelect(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>{selectedId === menuUser.id ? 'Selected' : 'Select user'}</button>}
+          {onSelect && <button type="button" role="menuitem" onClick={() => { selectUser(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>{selectedId === menuUser.id ? 'Selected' : 'Select user'}</button>}
           {onResetPassword && <button type="button" role="menuitem" onClick={() => { onResetPassword(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>Reset password</button>}
           {onPhoneUpdate && <button type="button" role="menuitem" onClick={() => { onPhoneUpdate(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>{menuUser.phoneNumber ? 'Edit phone number' : 'Add phone number'}</button>}
           {onPhoneRemove && menuUser.phoneNumber && <button type="button" role="menuitem" onClick={() => { onPhoneRemove(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>Remove phone number</button>}
           {onDelete && <button type="button" role="menuitem" className="user-row-menu-danger" onClick={() => { onDelete(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>Delete account</button>}
         </div>,
         document.body,
+      )}
+
+      {displayedUser && (
+        <section className="directory-user-card" aria-label="Selected user information">
+          <div className="directory-user-card-header">
+            <span className="directory-user-avatar" aria-hidden="true"><UserRound size={20} /></span>
+            <div className="directory-user-card-title">
+              <span className="eyebrow">SELECTED USER</span>
+              <h4>{[displayedUser.firstName, displayedUser.middleName, displayedUser.lastName].filter(Boolean).join(' ') || 'Unnamed user'}</h4>
+            </div>
+            <span className="role-chip"><ShieldCheck size={13} />{roleNames[displayedUser.role] || displayedUser.role}</span>
+          </div>
+          <div className="directory-user-card-details">
+            <div><span>Account number</span><b>{displayedUser.accountNumber || 'Not provided'}</b></div>
+            <div><span>Phone number</span><b>{displayedUser.phoneNumber || 'Not provided'}</b></div>
+            <div><span>Location</span><b>{displayedUser.location ? <><MapPin size={13} /> {displayedUser.location}</> : 'Not provided'}</b></div>
+          </div>
+        </section>
       )}
 
       {!activeQuery.error && users.length > 0 && (
