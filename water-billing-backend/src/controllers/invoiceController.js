@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { createInitiateMpesaPaymentHandler } from "../services/mpesaPayment.js";
 import { acquireAdvisoryTransactionLock } from "../utils/advisoryLock.js";
+import { getInvoiceDeletionBlockReason } from "../utils/invoiceDeletion.js";
 
 const prisma = new PrismaClient();
 
@@ -186,46 +187,25 @@ export function createDeleteInvoiceHandler(prismaClient = prisma) {
                     },
                 });
                 if (!invoice) return { notFound: true };
-                if (!["UNPAID", "ADMIN_HOLD"].includes(invoice.status)) {
-                    return { blocked: "Only unpaid or held invoices can be deleted." };
+
+                const deletionBlockReason = await getInvoiceDeletionBlockReason(tx, id, invoice);
+                if (deletionBlockReason) {
+                    return { blocked: deletionBlockReason };
                 }
 
-                const [paymentAllocation, originatingDeficit, laterReading] = await Promise.all([
-                    tx.paymentAllocation.findFirst({
-                        where: { invoiceId: id },
-                        select: { id: true },
-                    }),
-                    tx.ledgerDeficit.findFirst({
-                        where: { originInvoiceId: id },
-                        select: { id: true },
-                    }),
-                    tx.meterReading.findFirst({
-                        where: {
-                            customerId: invoice.reading.customerId,
-                            OR: [
-                                { dateRead: { gt: invoice.reading.dateRead } },
-                                {
-                                    dateRead: invoice.reading.dateRead,
-                                    id: { gt: invoice.reading.id },
-                                },
-                            ],
-                        },
-                        select: { id: true },
-                    }),
-                ]);
-
-                const hasFinancialHistory = invoice.paymentCreditsCents > 0
-                    || invoice.payments.length > 0
-                    || invoice.mpesaTransactions.length > 0
-                    || invoice.creditApplications.length > 0
-                    || invoice.deficitApplications.length > 0
-                    || paymentAllocation
-                    || originatingDeficit;
-                if (hasFinancialHistory) {
-                    return {
-                        blocked: "This invoice has payment or ledger history and cannot be deleted.",
-                    };
-                }
+                const laterReading = await tx.meterReading.findFirst({
+                    where: {
+                        customerId: invoice.reading.customerId,
+                        OR: [
+                            { dateRead: { gt: invoice.reading.dateRead } },
+                            {
+                                dateRead: invoice.reading.dateRead,
+                                id: { gt: invoice.reading.id },
+                            },
+                        ],
+                    },
+                    select: { id: true },
+                });
                 if (laterReading) {
                     return {
                         blocked: "A later reading depends on this invoice's balance. Cancel it instead of deleting it.",

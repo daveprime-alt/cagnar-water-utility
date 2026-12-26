@@ -47,7 +47,12 @@ export function ReadingsPage() {
   })
   const deleteMutation = useMutation({
     mutationFn: api.deleteReading,
-    onSuccess: () => { toast.success('Reading deleted.'); setDeleting(null); queryClient.invalidateQueries({ queryKey: ['readings'] }) },
+    onSuccess: (result) => {
+      toast.success(result?.message || 'Reading deleted.')
+      setDeleting(null)
+      queryClient.invalidateQueries({ queryKey: ['readings'] })
+      queryClient.invalidateQueries({ queryKey: ['invoices'] })
+    },
     onError: (error) => { setDeleting(null); notifyError(getMessage(error)) },
   })
   const readings = useMemo(() => readingsForDisplay(readingsQuery.data, role, readingsQuery.isFetching, readingsQuery.isError), [readingsQuery.data, readingsQuery.isError, readingsQuery.isFetching, role])
@@ -141,7 +146,6 @@ export function ReadingsPage() {
             setValue('customerId', customer.id, { shouldDirty: true, shouldValidate: true })
           }}
         />
-        {selectedCustomer && <div className="notice notice-success consumer-selection"><Check size={16} /><div><strong className="consumer-selection-name">{[selectedCustomer.firstName, selectedCustomer.lastName].filter(Boolean).join(' ')}</strong><p className="consumer-account-line">{selectedCustomer.accountNumber || 'Consumer account'} · {selectedCustomer.phoneNumber || 'Phone not listed'}</p></div></div>}
         {errors.customerId?.message && <div className="field-error-text" role="alert">{errors.customerId.message}</div>}
         <Field label="Reading" hint="Whole number, 0–99,999 units." error={errors.currentReading?.message}><input type="number" min="0" max="99999" step="1" inputMode="numeric" placeholder="e.g. 12345" {...register('currentReading')} /></Field>
         {recordMutation.error && <ErrorState error={recordMutation.error} />}
@@ -158,6 +162,6 @@ export function ReadingsPage() {
         <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => setEditing(null)}>Cancel</button><button className="button button-primary" disabled={updateMutation.isPending}>{updateMutation.isPending ? 'Saving…' : 'Save correction'}</button></div>
       </form>
     </Modal>}
-    {deleting && <ConfirmDialog title="Delete this reading?" description="This reading cannot be deleted if an invoice or later reading depends on it." confirmLabel="Delete reading" danger busy={deleteMutation.isPending} onClose={() => setDeleting(null)} onConfirm={() => deleteMutation.mutate(deleting.id)} />}
+    {deleting && <ConfirmDialog title="Delete this reading?" description="Deleting it also deletes an unpaid or held invoice with no payment or ledger history. Readings with financial history or later dependent readings cannot be deleted." confirmLabel="Delete reading" danger busy={deleteMutation.isPending} onClose={() => setDeleting(null)} onConfirm={() => deleteMutation.mutate(deleting.id)} />}
   </>
 }

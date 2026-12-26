@@ -9,6 +9,7 @@ import {
     parseMeterReading,
 } from "../utils/billing.js";
 import { acquireAdvisoryTransactionLock } from "../utils/advisoryLock.js";
+import { getInvoiceDeletionBlockReason } from "../utils/invoiceDeletion.js";
 import { enqueueSms, formatNairobiDate } from "../utils/sms.js";
 
 const prisma = new PrismaClient();
@@ -610,7 +611,7 @@ export function createDeleteReadingHandler(prismaClient = prisma) {
                 return res.status(404).json({ error: "Reading record was not found." });
             }
 
-            await prismaClient.$transaction(async (tx) => {
+            const result = await prismaClient.$transaction(async (tx) => {
                 await lockCustomerReadingSequence(tx, initialReading.customerId);
                 const readings = await tx.meterReading.findMany({
                     where: { customerId: initialReading.customerId },
@@ -621,19 +622,58 @@ export function createDeleteReadingHandler(prismaClient = prisma) {
                 if (targetIndex < 0) throw new ReadingNotFoundError();
 
                 const target = readings[targetIndex];
-                if (target.invoice || targetIndex < readings.length - 1) {
+                if (targetIndex < readings.length - 1) {
                     throw new ReadingCannotBeDeletedError(
-                        "This reading has an invoice or later readings that depend on it. Correct it instead of deleting it.",
+                        "A later reading depends on this reading's billing sequence. Delete later readings first.",
                     );
+                }
+                let invoiceDeleted = false;
+                if (target.invoice) {
+                    await tx.$queryRaw`SELECT "id" FROM "Invoice" WHERE "id" = ${target.invoice.id} FOR UPDATE`;
+                    const invoice = await tx.invoice.findUnique({
+                        where: { id: target.invoice.id },
+                        select: {
+                            id: true,
+                            status: true,
+                            paymentCreditsCents: true,
+                            payments: { select: { id: true } },
+                            mpesaTransactions: { select: { id: true } },
+                            creditApplications: { select: { id: true } },
+                            deficitApplications: { select: { id: true } },
+                        },
+                    });
+                    if (!invoice) {
+                        invoiceDeleted = false;
+                    } else {
+                        const deletionBlockReason = await getInvoiceDeletionBlockReason(
+                            tx,
+                            invoice.id,
+                            invoice,
+                        );
+                        if (deletionBlockReason) {
+                            throw new ReadingCannotBeDeletedError(deletionBlockReason);
+                        }
+                        invoiceDeleted = true;
+                    }
                 }
 
                 await tx.meterReading.delete({ where: { id } });
+                return { invoiceDeleted };
             });
 
-            return res.status(200).json({ message: "Reading deleted." });
+            return res.status(200).json({
+                message: result.invoiceDeleted
+                    ? "Reading and its invoice deleted."
+                    : "Reading deleted.",
+            });
         } catch (error) {
             const handled = handleBillingError(res, error);
             if (handled) return handled;
+            if (error?.code === "P2003" || error?.code === "P2014") {
+                return res.status(409).json({
+                    error: "This reading has linked financial records and cannot be deleted.",
+                });
+            }
 
             console.error("Error deleting meter reading:", error);
             return res.status(500).json({ error: "Failed to delete the reading." });

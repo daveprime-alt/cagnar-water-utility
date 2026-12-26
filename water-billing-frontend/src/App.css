@@ -1966,6 +1966,82 @@ td b {
 .directory-consumer-select:hover b {
   text-decoration: underline;
 }
+.directory-user-name {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+}
+.directory-user-card {
+  display: grid;
+  gap: 15px;
+  margin-top: 16px;
+  padding: 17px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #fff 0%, #f7fbfa 100%);
+  box-shadow: 0 5px 16px rgb(25 40 52 / 5%);
+}
+.directory-user-card-header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.directory-user-avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--role-tint);
+  color: var(--role-accent);
+}
+.directory-user-card-title {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+.directory-user-card-title .eyebrow {
+  margin: 0;
+  font-size: 0.55rem;
+}
+.directory-user-card-title h4 {
+  margin: 0;
+  color: #263b45;
+  font-size: 0.9rem;
+}
+.directory-user-card-header .role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.directory-user-card-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.directory-user-card-details > div {
+  display: grid;
+  gap: 5px;
+}
+.directory-user-card-details span {
+  color: #788791;
+  font-size: 0.63rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+}
+.directory-user-card-details b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #344852;
+  font-size: 0.77rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
 .directory-empty {
   min-height: 96px;
   display: grid;
