@@ -3502,7 +3502,7 @@ td b {
 }
 
 .privacy-content a {
-  color: #1769aa;
+  color: var(--brand-emerald);
   text-underline-offset: 3px;
 }
 
@@ -3528,8 +3528,8 @@ td b {
 .app-shell.role-consumer {
   --role-accent: #047857;
   --role-tint: #e8f5ee;
-  --role-secondary: #1769aa;
-  --role-secondary-tint: #eaf4fb;
+  --role-secondary: #047857;
+  --role-secondary-tint: #e8f5ee;
   --brand-emerald: #047857;
   --brand-emerald-tint: #e8f5ee;
 }
@@ -3537,12 +3537,11 @@ td b {
 .app-shell.role-reader {
   --role-accent: #047857;
   --role-tint: #e8f5ee;
-  --role-secondary: #be123c;
-  --role-secondary-tint: #fff0f3;
+  --role-secondary: #047857;
+  --role-secondary-tint: #e8f5ee;
   --role-reader-accent: #047857;
   --brand-emerald: #047857;
   --brand-emerald-tint: #e8f5ee;
-  --red: #be123c;
 }
 
 .app-toaster.role-consumer,
@@ -3589,26 +3588,14 @@ td b {
   border-color: color-mix(in srgb, var(--role-secondary) 40%, white);
 }
 
-.app-shell.role-reader .button-danger {
-  color: var(--role-secondary);
-  border-color: color-mix(in srgb, var(--role-secondary) 28%, white);
-}
-
 .auth-layout-compact.role-consumer {
   --role-accent: #047857;
   --role-tint: #e8f5ee;
-  --role-secondary: #1769aa;
+  --role-secondary: #047857;
 }
 
 .auth-layout-compact.role-reader {
   --role-accent: #047857;
   --role-tint: #e8f5ee;
-  --role-secondary: #be123c;
-  --red: #be123c;
-}
-
-.auth-layout-compact.role-reader .notice-warning {
-  color: #9f1239;
-  background: #fff0f3;
-  border-color: #f3c4d0;
+  --role-secondary: #047857;
 }
