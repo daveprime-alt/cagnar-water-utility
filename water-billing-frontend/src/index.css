@@ -23,10 +23,10 @@
   --brand-emerald: #047857;
   --brand-emerald-tint: #e8f5ee;
   --role-admin-accent: #047857;
-  --role-reader-accent: #0f766e;
-  --role-consumer-accent: #1769aa;
-  --blue: var(--role-consumer-accent);
-  --green: #16804a;
+  --role-reader-accent: var(--brand-emerald);
+  --role-consumer-accent: var(--brand-emerald);
+  --blue: var(--brand-emerald);
+  --green: var(--brand-emerald);
   --red: #b42318;
   --amber: #9a5b00;
 }

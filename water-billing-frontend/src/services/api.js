@@ -65,7 +65,7 @@ async function request(path, { method = 'GET', body, headers = {}, isFormData = 
       payload = text ? { error: text } : null
     }
     if (!response.ok) {
-      if (response.status === 401) {
+      if (response.status === 401 && path !== '/api/users/login') {
         useAuthStore.getState().clearSession()
         window.dispatchEvent(new Event('water-billing:unauthorized'))
       }
