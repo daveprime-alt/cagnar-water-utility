@@ -20,6 +20,30 @@ async function makeWorkbook(customers) {
     return workbook.xlsx.writeBuffer();
 }
 
+async function makeBillingWorkbook(rows) {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Billing");
+    sheet.addRows([
+        [
+            "Customer Name",
+            "PREV METER READING",
+            "CURRENT METER READING",
+            "LAST BALANCES",
+            "LAST RECEIVABLE",
+            "BILL",
+        ],
+        ...rows.map((row) => [
+            row.name,
+            row.previousReading,
+            row.currentReading,
+            row.previousBalance,
+            row.totalReceivable,
+            row.bill,
+        ]),
+    ]);
+    return workbook.xlsx.writeBuffer();
+}
+
 function response() {
     return {
         statusCode: null,
@@ -65,8 +89,53 @@ function createPrisma(initialUsers = []) {
 
 async function importWorkbook(handler, workbook) {
     const res = response();
-    await handler({ file: { buffer: workbook } }, res);
+    await handler({
+        file: { buffer: workbook },
+        user: { id: "admin-1", role: "ADMIN" },
+    }, res);
     return res;
+}
+
+function createBillingPrisma(customer, existingReading = null) {
+    const written = { reading: null, invoice: null };
+    const tx = {
+        async $queryRaw() {},
+        user: {
+            async findMany() {
+                return [customer];
+            },
+            async findUnique() {
+                return null;
+            },
+            async create({ data }) {
+                return { id: "new-customer", ...data };
+            },
+        },
+        meterReading: {
+            async findFirst() {
+                return existingReading;
+            },
+            async findMany() {
+                return [];
+            },
+            async create({ data }) {
+                written.reading = data;
+                return { id: "reading-1", ...data };
+            },
+        },
+        invoice: {
+            async create({ data }) {
+                written.invoice = data;
+                return { id: "invoice-1", ...data };
+            },
+        },
+    };
+    return {
+        written,
+        async $transaction(callback) {
+            return callback(tx);
+        },
+    };
 }
 
 test("reimporting a spreadsheet skips matching phone/name and name-only customers", async () => {
@@ -172,6 +241,23 @@ test("a row without a phone matches the existing customer by name alone", async 
     assert.equal(result.body.recordsSkipped, 1);
 });
 
+test("phone warnings identify the customer by name instead of spreadsheet row number", async () => {
+    const handler = createImportCustomersHandler(createPrisma());
+    const result = await importWorkbook(handler, await makeWorkbook([
+        {
+            firstName: "Amina",
+            middleName: "Wanjiku",
+            lastName: "Njoroge",
+        },
+    ]));
+
+    assert.deepEqual(result.body.phoneWarnings, [{
+        name: "Amina Wanjiku Njoroge",
+        reason: "Phone number is missing; customer will be imported without a phone number.",
+    }]);
+    assert.doesNotMatch(JSON.stringify(result.body.phoneWarnings), /rowNumber|row 1/i);
+});
+
 test("a name with a different phone remains a distinct match key", async () => {
     const prisma = createPrisma([{
         firstName: "Amina",
@@ -188,4 +274,85 @@ test("a name with a different phone remains a distinct match key", async () => {
     }]));
 
     assert.equal(result.body.recordsImported, 1);
+});
+
+test("billing workbook creates a reading and invoice from imported values", async () => {
+    const customer = {
+        id: "consumer-1",
+        firstName: "Amina",
+        middleName: "Wanjiku",
+        lastName: "Njoroge",
+        phoneNumber: null,
+        role: "CONSUMER",
+    };
+    const prisma = createBillingPrisma(customer);
+    const handler = createImportCustomersHandler(prisma);
+
+    const result = await importWorkbook(handler, await makeBillingWorkbook([{
+        name: "Amina Wanjiku Njoroge",
+        previousReading: 20,
+        currentReading: 30,
+        previousBalance: 1000,
+        totalReceivable: 1110,
+        bill: 116,
+    }]));
+
+    assert.equal(result.statusCode, 200);
+    assert.equal(result.body.readingsImported, 1);
+    assert.equal(result.body.invoicesCreated, 1);
+    assert.equal(prisma.written.reading.previousReading, 20);
+    assert.equal(prisma.written.reading.currentReading, 30);
+    assert.equal(prisma.written.reading.unitsConsumed, 10);
+    assert.equal(prisma.written.reading.readerId, "admin-1");
+    assert.equal(prisma.written.invoice.currentBillCents, 11600);
+    assert.equal(prisma.written.invoice.openingReceivableCents, 100000);
+    assert.equal(prisma.written.invoice.closingReceivableCents, 111000);
+    assert.equal(prisma.written.invoice.unitRateCents, null);
+    assert.equal(result.body.balanceMismatches.length, 1);
+    assert.equal(result.body.balanceMismatches[0].calculatedKsh, 1116);
+});
+
+test("billing workbook skips a customer with a reading already logged this month", async () => {
+    const prisma = createBillingPrisma({
+        id: "consumer-1",
+        firstName: "Amina",
+        middleName: "Wanjiku",
+        lastName: "Njoroge",
+        phoneNumber: null,
+        role: "CONSUMER",
+    }, { id: "already-read" });
+
+    const result = await importWorkbook(
+        createImportCustomersHandler(prisma),
+        await makeBillingWorkbook([{
+            name: "Amina Wanjiku Njoroge",
+            previousReading: 20,
+            currentReading: 30,
+            previousBalance: 1000,
+            totalReceivable: 1116,
+            bill: 116,
+        }]),
+    );
+
+    assert.equal(result.body.readingsImported, 0);
+    assert.match(result.body.skippedDetails[0].reason, /already exists/i);
+});
+
+test("billing workbook creates a missing customer before importing its reading and invoice", async () => {
+    const prisma = createBillingPrisma(null);
+    const result = await importWorkbook(
+        createImportCustomersHandler(prisma),
+        await makeBillingWorkbook([{
+            name: "New Customer",
+            previousReading: 0,
+            currentReading: 10,
+            previousBalance: 0,
+            totalReceivable: 116,
+            bill: 116,
+        }]),
+    );
+
+    assert.equal(result.body.recordsImported, 1);
+    assert.equal(result.body.readingsImported, 1);
+    assert.equal(result.body.invoicesCreated, 1);
 });

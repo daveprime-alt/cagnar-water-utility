@@ -4,20 +4,18 @@ import { AlertCircle, ArrowRight, Eye, EyeOff, FileText, LoaderCircle, RefreshCw
 import { ApiError } from '../../services/api.js'
 import { getMessage } from '../../utils/formatters.js'
 
-export function PageTitle({ eyebrow, title, description, action }) {
+export function PageTitle({ title, action }) {
   return (
     <div className="page-title">
       <div>
-        <div className="eyebrow">{eyebrow}</div>
         <h1>{title}</h1>
-        {description && <p>{description}</p>}
       </div>
       {action}
     </div>
   )
 }
 
-export function StatusBadge({ status }) {
+export function StatusBadge({ status, overdue = false }) {
   const labels = {
     UNPAID: 'Unpaid',
     PENDING_PAYMENT: 'Payment pending',
@@ -25,7 +23,7 @@ export function StatusBadge({ status }) {
     CANCELLED: 'Cancelled',
     ADMIN_HOLD: 'Admin review',
   }
-  return <span className={`status-badge status-${status?.toLowerCase() || 'unknown'}`}><span />{labels[status] || status || 'Unknown'}</span>
+  return <span className={`status-badge status-${status?.toLowerCase() || 'unknown'}`} aria-label={`${labels[status] || status || 'Unknown'}${overdue ? ', Overdue' : ''}`}><span />{labels[status] || status || 'Unknown'}{overdue && <b className="status-overdue-label">Overdue</b>}</span>
 }
 
 export function EmptyState({ icon: Icon = FileText, title, description, action }) {

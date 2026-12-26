@@ -60,9 +60,8 @@ export function AppShell() {
       <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
         <Link to="/" className="brand" aria-label="Cagnar Farm home">
           <span className="brand-mark"><Droplets size={21} /></span>
-          <span><b>Cagnar Farm</b><small>Utility portal</small></span>
+          <span><b>Cagnar Farm</b></span>
         </Link>
-        <div className="nav-caption">WORKSPACE</div>
         <nav className="primary-nav" aria-label="Main navigation">
           {roleLinks[activeRole].map(({ to, label, icon: Icon }) => (
             <NavLink end={to === '/'} key={to} to={to} onClick={() => { setMobileNavOpen(false); setProfileMenuOpen(false) }} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
@@ -89,9 +88,14 @@ export function AppShell() {
         <header className="topbar">
           <div className="topbar-left">
             <button className="mobile-menu icon-button" aria-label="Open navigation" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button>
-            <span className="breadcrumbs">Workspace <span>/</span> {pageLabel}</span>
+            <Link to="/" className="topbar-brand" aria-label="Cagnar Farm home">
+              <Droplets size={21} aria-hidden="true" />
+              <b>Cagnar Farm</b>
+            </Link>
+            <span className="topbar-page">{pageLabel}</span>
           </div>
           <div className="topbar-right">
+            <span className="role-indicator">{roleLabels[activeRole]}</span>
             <div className="topbar-profile" ref={topbarProfileRef}>
               <button
                 className="topbar-user"

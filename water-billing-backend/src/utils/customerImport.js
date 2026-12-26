@@ -99,10 +99,50 @@ export async function parseCustomerWorkbook(buffer) {
         "estate",
         "area",
     ]);
+    const previousReadingColumn = findColumn(headers, [
+        "prev meter reading",
+        "previous meter reading",
+        "previous reading",
+        "prev reading",
+    ]);
+    const currentReadingColumn = findColumn(headers, [
+        "current meter reading",
+        "current reading",
+        "meter reading",
+    ]);
+    const previousBalanceColumn = findColumn(headers, [
+        "last balances",
+        "last balance",
+        "previous balance",
+    ]);
+    const totalReceivableColumn = findColumn(headers, [
+        "last receivable",
+        "total receivable",
+        "receivable",
+    ]);
+    const currentBillColumn = findColumn(headers, [
+        "bill",
+        "current bill",
+        "current month bill",
+        "current month invoice",
+    ]);
+    const readingColumns = [
+        previousReadingColumn,
+        currentReadingColumn,
+        previousBalanceColumn,
+        totalReceivableColumn,
+        currentBillColumn,
+    ];
+    const hasReadingColumns = readingColumns.some((column) => column >= 0);
 
     if (fullNameColumn < 0 && firstNameColumn < 0) {
         throw new CustomerImportInputError(
             "The worksheet must include a customer name column or a first name column.",
+        );
+    }
+    if (hasReadingColumns && readingColumns.some((column) => column < 0)) {
+        throw new CustomerImportInputError(
+            "A billing workbook must include PREV METER READING, CURRENT METER READING, LAST BALANCES, LAST RECEIVABLE, and BILL columns.",
         );
     }
 
@@ -129,6 +169,7 @@ export async function parseCustomerWorkbook(buffer) {
             customers.push({
                 rowNumber: index + 1,
                 error: "Customer name is missing.",
+                billingImport: hasReadingColumns,
             });
             continue;
         }
@@ -138,8 +179,9 @@ export async function parseCustomerWorkbook(buffer) {
         const phoneNumber = normalizePhoneNumber(rawPhone);
         const location = locationColumn >= 0 ? cellText(row[locationColumn]) : "";
 
-        customers.push({
+        const customer = {
             rowNumber: index + 1,
+            billingImport: hasReadingColumns,
             ...name,
             location: location || null,
             phoneNumber,
@@ -148,8 +190,52 @@ export async function parseCustomerWorkbook(buffer) {
                 : phoneNumber
                     ? null
                     : "Phone number is missing; customer will be imported without a phone number.",
-        });
+        };
+        if (hasReadingColumns) {
+            const previousReading = parseWholeNumber(row[previousReadingColumn]);
+            const currentReading = parseWholeNumber(row[currentReadingColumn]);
+            const previousBalanceCents = parseKshAmount(row[previousBalanceColumn]);
+            const totalReceivableCents = parseKshAmount(row[totalReceivableColumn]);
+            const currentBillCents = parseKshAmount(row[currentBillColumn]);
+            const readingValues = [
+                previousReading,
+                currentReading,
+                previousBalanceCents,
+                totalReceivableCents,
+                currentBillCents,
+            ];
+            customer.readingError = readingValues.some((value) => value === null)
+                ? "Previous/current readings and LAST BALANCES, LAST RECEIVABLE, and BILL must contain valid non-negative values."
+                : null;
+            if (!customer.readingError) {
+                customer.reading = {
+                    previousReading,
+                    currentReading,
+                    previousBalanceCents,
+                    totalReceivableCents,
+                    currentBillCents,
+                };
+            }
+        }
+        customers.push(customer);
     }
 
     return customers;
+}
+
+function parseWholeNumber(value) {
+    if (typeof value !== "number" && typeof value !== "string") return null;
+    const text = String(value).trim();
+    if (!/^\d+$/.test(text)) return null;
+    const number = Number(text);
+    return Number.isSafeInteger(number) && number < 100000 ? number : null;
+}
+
+function parseKshAmount(value) {
+    if (typeof value !== "number" && typeof value !== "string") return null;
+    const text = String(value).trim().replace(/^(?:KSh|KES)\s*/i, "").replaceAll(",", "");
+    if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return null;
+    const [whole, fraction = ""] = text.split(".");
+    const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+    return Number.isSafeInteger(cents) && cents <= 2_147_483_647 ? cents : null;
 }

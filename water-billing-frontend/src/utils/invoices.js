@@ -1,5 +1,27 @@
 const OPEN_INVOICE_STATUSES = new Set(['UNPAID', 'PENDING_PAYMENT', 'ADMIN_HOLD'])
 const OUTSTANDING_INVOICE_STATUSES = new Set(['UNPAID', 'PENDING_PAYMENT'])
+const OVERDUE_INVOICE_STATUSES = new Set(['UNPAID', 'PENDING_PAYMENT', 'ADMIN_HOLD'])
+
+function nairobiDateKey(value) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Africa/Nairobi',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date)
+}
+
+export function isInvoiceOverdue(invoice, now = new Date()) {
+  if (!invoice || !OVERDUE_INVOICE_STATUSES.has(invoice.status)) return false
+  const balance = Number(invoice.balanceCents ?? invoice.closingReceivableCents ?? invoice.currentBillCents)
+  if (!Number.isFinite(balance) || balance <= 0) return false
+  const dueDate = nairobiDateKey(invoice.dueDate)
+  const today = nairobiDateKey(now)
+  return dueDate !== null && today !== null && dueDate < today
+}
 
 export function invoiceUsageLabel(consumptionUnits) {
   if (consumptionUnits == null || !Number.isFinite(Number(consumptionUnits))) return '—'

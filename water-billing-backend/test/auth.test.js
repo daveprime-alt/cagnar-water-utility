@@ -125,6 +125,19 @@ test("password change stores a hash and rejects the phone number as a new passwo
     assert.equal(forcedPasswordRes.statusCode, 400);
     assert.equal(await comparePasswords(USER.phoneNumber, storedHash), true);
 
+    const localPhonePasswordRes = response();
+    await handler(
+        {
+            user: { id: USER.id },
+            body: {
+                currentPassword: USER.phoneNumber,
+                newPassword: "0712345678",
+            },
+        },
+        localPhonePasswordRes,
+    );
+    assert.equal(localPhonePasswordRes.statusCode, 400);
+
     const res = response();
     await handler(
         {
@@ -172,7 +185,7 @@ test("admin can create reader accounts but cannot create another admin through t
             body: {
                 firstName: "Reader",
                 lastName: "One",
-                phoneNumber: "0712345678",
+                phoneNumber: "0712 345 678",
                 role: "READER",
             },
         },
@@ -180,8 +193,8 @@ test("admin can create reader accounts but cannot create another admin through t
     );
     assert.equal(created.statusCode, 201);
     assert.equal(createdData.phoneNumber, USER.phoneNumber);
-    assert.equal(typeof created.body.temporaryPassword, "string");
-    assert.equal(await comparePasswords(created.body.temporaryPassword, createdData.passwordHash), true);
+    assert.equal(created.body.temporaryPassword, "0712 345 678");
+    assert.equal(await comparePasswords("0712 345 678", createdData.passwordHash), true);
     assert.equal(createdData.passwordResetRequired, true);
     assert.equal("passwordHash" in created.body.user, false);
 });
@@ -210,7 +223,7 @@ test("admin password reset returns a random temporary password", async () => {
     assert.equal(updated.passwordResetRequired, true);
 });
 
-test("admin phone correction updates the phone and returns a random temporary password", async () => {
+test("admin phone correction uses the entered phone number as the temporary password", async () => {
     let updated;
     const prisma = {
         user: {
@@ -233,8 +246,8 @@ test("admin phone correction updates the phone and returns a random temporary pa
 
     assert.equal(res.statusCode, 200);
     assert.equal(updated.phoneNumber, "254711222333");
-    assert.equal(typeof res.body.temporaryPassword, "string");
-    assert.equal(await comparePasswords(res.body.temporaryPassword, updated.passwordHash), true);
+    assert.equal(res.body.temporaryPassword, "0711222333");
+    assert.equal(await comparePasswords("0711222333", updated.passwordHash), true);
     assert.equal(updated.passwordResetRequired, true);
 });
 

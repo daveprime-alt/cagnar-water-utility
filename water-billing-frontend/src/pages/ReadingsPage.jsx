@@ -94,8 +94,8 @@ export function ReadingsPage() {
     updateMutation.mutate({ id: editing.id, currentReading })
   })
   return <>
-    <PageTitle eyebrow={role === 'ADMIN' ? 'READINGS' : 'METER READINGS'} title={role === 'ADMIN' ? 'Reading register' : 'Meter readings'} description={role === 'ADMIN' ? 'Review all meter readings and resolve exceptions.' : 'Select a consumer and enter the current number shown on their meter.'}
-      action={<button className="button button-primary" onClick={() => { reset(); setSelectedCustomer(null); setShowForm((value) => !value) }}><Plus size={16} /> Record reading</button>} />
+    <PageTitle title="Readings"
+      action={<button className="button button-primary" onClick={() => { reset(); setSelectedCustomer(null); setShowForm((value) => !value) }}><Plus size={16} /> Add reading</button>} />
     <div className="bento-grid readings-grid">
       <section className="bento-card span-3 table-card">
         <div className="card-heading"><div><div className="eyebrow">{role === 'ADMIN' ? 'ALL BILLING PERIODS' : 'CURRENT BILLING PERIOD'}</div><h3>{role === 'ADMIN' ? 'Consumer consumption history' : 'Reading activity'}</h3></div><button className="icon-button" aria-label="Refresh readings" onClick={() => readingsQuery.refetch()}><RefreshCw size={16} /></button></div>
@@ -111,15 +111,15 @@ export function ReadingsPage() {
           </div>}
         </>}
         {readingsQuery.isLoading || (role === 'READER' && readingsQuery.isFetching) ? <LoadingState label="Loading readings" /> : readingsQuery.error ? <ErrorState error={readingsQuery.error} onRetry={() => readingsQuery.refetch()} /> : !readings.length ? <EmptyState icon={Gauge} title="No readings available" description={role === 'ADMIN' ? 'Reading submissions will appear as field staff record them.' : 'No meter readings have been recorded for this month.'} action={<button className="button button-secondary" onClick={() => setShowForm(true)}><Plus size={15} /> Record a reading</button>} /> : !filteredReadings.length ? <div className="directory-empty">No readings match the selected consumer and month.</div> :
-          <div className="table-scroll"><table><thead><tr>{role === 'ADMIN' && <th>Billing month</th>}<th>Customer</th>{role === 'ADMIN' && <th>Previous reading</th>}<th>Reading</th><th>Consumption</th><th>Recorded</th>{role === 'ADMIN' && <th>Reading taken by</th>}<th>Review</th><th>Actions</th></tr></thead><tbody>{filteredReadings.map((reading) => <tr key={reading.id}>
-            {role === 'ADMIN' && <td><b>{reading.billingMonth || reading.billingPeriod ? formatMonth(reading.billingMonth || reading.billingPeriod) : readingMonth(reading) ? formatMonth(readingMonth(reading)) : 'Month not provided'}</b></td>}
-            <td><b>{reading.customer?.firstName ? `${reading.customer.firstName} ${reading.customer.lastName || ''}` : 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || 'Customer ID unavailable'}</small></td>
-            {role === 'ADMIN' && <td>{reading.previousReading ?? reading.previousMeterReading ?? reading.previousValue ?? '—'}</td>}
-            <td className="money-cell">{reading.currentReading?.toLocaleString('en-KE') ?? '—'} units</td><td>{reading.consumptionUnits != null ? `${reading.consumptionUnits} units` : '—'}</td>
-            <td>{reading.createdAt ? new Date(reading.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
-            {role === 'ADMIN' && <td>{readingTaker(reading)}</td>}
-            <td>{reading.usageReview?.onHold ? <span className="review-flag">Admin review</span> : <span className="review-clear">Clear</span>}</td>
-            <td><div className="row-actions">{canEditReading(reading, role, userId, billingMonth) && <button className="button button-small button-secondary" onClick={() => { setEditing(reading); resetEdit({ currentReading: reading.currentReading }) }}>Edit</button>}<button className="button button-small button-quiet" onClick={() => setDeleting(reading)}>Delete</button></div></td>
+          <div className="table-scroll mobile-stack-table"><table><thead><tr>{role === 'ADMIN' && <th>Billing month</th>}<th>Customer</th>{role === 'ADMIN' && <th>Previous reading</th>}<th>Reading</th><th>Consumption</th><th>Recorded</th>{role === 'ADMIN' && <th>Reading taken by</th>}<th>Review</th><th>Actions</th></tr></thead><tbody>{filteredReadings.map((reading) => <tr key={reading.id}>
+            {role === 'ADMIN' && <td data-label="Billing month"><b>{reading.billingMonth || reading.billingPeriod ? formatMonth(reading.billingMonth || reading.billingPeriod) : readingMonth(reading) ? formatMonth(readingMonth(reading)) : 'Month not provided'}</b></td>}
+            <td data-label="Customer"><b>{reading.customer?.firstName ? `${reading.customer.firstName} ${reading.customer.lastName || ''}` : 'Customer'}</b><small className="table-subtext">{reading.customer?.accountNumber || reading.customerId || 'Customer ID unavailable'}</small></td>
+            {role === 'ADMIN' && <td data-label="Previous reading">{reading.previousReading ?? reading.previousMeterReading ?? reading.previousValue ?? '—'}</td>}
+            <td data-label="Reading" className="money-cell">{reading.currentReading?.toLocaleString('en-KE') ?? '—'} units</td><td data-label="Consumption">{reading.consumptionUnits != null ? `${reading.consumptionUnits} units` : '—'}</td>
+            <td data-label="Recorded">{reading.createdAt ? new Date(reading.createdAt).toLocaleDateString('en-KE', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</td>
+            {role === 'ADMIN' && <td data-label="Reading taken by">{readingTaker(reading)}</td>}
+            <td data-label="Review">{reading.usageReview?.onHold ? <span className="review-flag">Admin review</span> : <span className="review-clear">Clear</span>}</td>
+            <td data-label="Actions"><div className="row-actions">{canEditReading(reading, role, userId, billingMonth) && <button className="button button-small button-secondary" onClick={() => { setEditing(reading); resetEdit({ currentReading: reading.currentReading }) }}>Edit</button>}{role === 'ADMIN' && <button className="button button-small button-quiet" onClick={() => setDeleting(reading)}>Delete</button>}</div></td>
           </tr>)}</tbody></table></div>}
       </section>
       <aside className="bento-card span-1 reading-side">
@@ -129,8 +129,7 @@ export function ReadingsPage() {
         <div className="reading-guideline"><Check size={15} /><span>Enter a whole number from 0 to 99,999. Record each consumer once per month.</span></div>
       </aside>
     </div>
-    {showForm && <Modal title="Record meter reading" onClose={() => { reset(); setSelectedCustomer(null); setShowForm(false) }}>
-      <p className="modal-intro">Select the consumer, then enter the current number shown on the meter.</p>
+    {showForm && <Modal title="Add reading" onClose={() => { reset(); setSelectedCustomer(null); setShowForm(false) }}>
       <form className="form-stack" onSubmit={handleSubmit((values) => recordMutation.mutate(values))} noValidate>
         <UserDirectorySearch
           roles={['CONSUMER']}
@@ -142,11 +141,11 @@ export function ReadingsPage() {
             setValue('customerId', customer.id, { shouldDirty: true, shouldValidate: true })
           }}
         />
-        {selectedCustomer && <div className="notice notice-success"><Check size={16} /><div><strong>{[selectedCustomer.firstName, selectedCustomer.lastName].filter(Boolean).join(' ')}</strong><p>{selectedCustomer.accountNumber || 'Consumer account'} · {selectedCustomer.phoneNumber || 'Phone not listed'}</p></div></div>}
+        {selectedCustomer && <div className="notice notice-success consumer-selection"><Check size={16} /><div><strong className="consumer-selection-name">{[selectedCustomer.firstName, selectedCustomer.lastName].filter(Boolean).join(' ')}</strong><p className="consumer-account-line">{selectedCustomer.accountNumber || 'Consumer account'} · {selectedCustomer.phoneNumber || 'Phone not listed'}</p></div></div>}
         {errors.customerId?.message && <div className="field-error-text" role="alert">{errors.customerId.message}</div>}
-        <Field label="Current meter reading" hint="Whole number, 0–99,999 units." error={errors.currentReading?.message}><input type="number" min="0" max="99999" step="1" inputMode="numeric" placeholder="e.g. 12345" {...register('currentReading')} /></Field>
+        <Field label="Reading" hint="Whole number, 0–99,999 units." error={errors.currentReading?.message}><input type="number" min="0" max="99999" step="1" inputMode="numeric" placeholder="e.g. 12345" {...register('currentReading')} /></Field>
         {recordMutation.error && <ErrorState error={recordMutation.error} />}
-        <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => { reset(); setSelectedCustomer(null); setShowForm(false) }}>Cancel</button><button className="button button-primary" disabled={recordMutation.isPending || !selectedCustomer}>{recordMutation.isPending ? 'Saving…' : 'Submit reading'}</button></div>
+        <div className="modal-actions"><button type="button" className="button button-secondary" onClick={() => { reset(); setSelectedCustomer(null); setShowForm(false) }}>Cancel</button><button className="button button-primary" disabled={recordMutation.isPending || !selectedCustomer}>{recordMutation.isPending ? 'Saving…' : 'Add reading'}</button></div>
       </form>
     </Modal>}
     {editing && <Modal title="Correct reading" onClose={() => setEditing(null)}>

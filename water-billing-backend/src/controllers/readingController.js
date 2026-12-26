@@ -591,53 +591,54 @@ export function createUpdateReadingHandler(prismaClient = prisma, now = () => ne
 
 export const updateReading = createUpdateReadingHandler();
 
-export const deleteReading = async (req, res) => {
-    const { id } = req.params;
-
-    try {
-        const initialReading = await prisma.meterReading.findUnique({
-            where: { id },
-            select: { customerId: true },
-        });
-        if (!initialReading) {
-            return res.status(404).json({ error: "Reading record was not found." });
-        }
-
-        const result = await prisma.$transaction(async (tx) => {
-            await lockCustomerReadingSequence(tx, initialReading.customerId);
-            const readings = await tx.meterReading.findMany({
-                where: { customerId: initialReading.customerId },
-                orderBy: [{ dateRead: "asc" }, { id: "asc" }],
-                include: { invoice: { select: { id: true } } },
-            });
-            const targetIndex = readings.findIndex((reading) => reading.id === id);
-            if (targetIndex < 0) throw new ReadingNotFoundError();
-
-            const target = readings[targetIndex];
-            if (req.user.role === "READER" && target.readerId !== req.user.id) {
-                return { forbidden: true };
-            }
-            if (target.invoice || targetIndex < readings.length - 1) {
-                throw new ReadingCannotBeDeletedError(
-                    "This reading has an invoice or later readings that depend on it. Correct it instead of deleting it.",
-                );
-            }
-
-            await tx.meterReading.delete({ where: { id } });
-            return { deleted: true };
-        });
-
-        if (result.forbidden) {
+export function createDeleteReadingHandler(prismaClient = prisma) {
+    return async function deleteReading(req, res) {
+        if (req.user?.role !== "ADMIN") {
             return res.status(403).json({
-                error: "Readers may only delete readings they recorded.",
+                error: "Only administrators may delete readings.",
             });
         }
-        return res.status(200).json({ message: "Reading deleted." });
-    } catch (error) {
-        const handled = handleBillingError(res, error);
-        if (handled) return handled;
 
-        console.error("Error deleting meter reading:", error);
-        return res.status(500).json({ error: "Failed to delete the reading." });
-    }
-};
+        const { id } = req.params;
+
+        try {
+            const initialReading = await prismaClient.meterReading.findUnique({
+                where: { id },
+                select: { customerId: true },
+            });
+            if (!initialReading) {
+                return res.status(404).json({ error: "Reading record was not found." });
+            }
+
+            await prismaClient.$transaction(async (tx) => {
+                await lockCustomerReadingSequence(tx, initialReading.customerId);
+                const readings = await tx.meterReading.findMany({
+                    where: { customerId: initialReading.customerId },
+                    orderBy: [{ dateRead: "asc" }, { id: "asc" }],
+                    include: { invoice: { select: { id: true } } },
+                });
+                const targetIndex = readings.findIndex((reading) => reading.id === id);
+                if (targetIndex < 0) throw new ReadingNotFoundError();
+
+                const target = readings[targetIndex];
+                if (target.invoice || targetIndex < readings.length - 1) {
+                    throw new ReadingCannotBeDeletedError(
+                        "This reading has an invoice or later readings that depend on it. Correct it instead of deleting it.",
+                    );
+                }
+
+                await tx.meterReading.delete({ where: { id } });
+            });
+
+            return res.status(200).json({ message: "Reading deleted." });
+        } catch (error) {
+            const handled = handleBillingError(res, error);
+            if (handled) return handled;
+
+            console.error("Error deleting meter reading:", error);
+            return res.status(500).json({ error: "Failed to delete the reading." });
+        }
+    };
+}
+
+export const deleteReading = createDeleteReadingHandler();

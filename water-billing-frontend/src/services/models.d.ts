@@ -119,7 +119,19 @@ export interface CreateUserRequest {
 }
 
 export interface ImportCustomersResult {
-  imported: number
-  skipped: number
-  phoneWarnings: Array<string | { row?: number; message?: string }>
+  message: string
+  billingMonth?: string
+  recordsProcessed: number
+  recordsImported: number
+  recordsSkipped: number
+  readingsImported?: number
+  invoicesCreated?: number
+  phoneWarnings: Array<string | { name: string; reason: string }>
+  skippedDetails?: Array<{ rowNumber: number; reason: string }>
+  balanceMismatches?: Array<{
+    rowNumber: number
+    name: string
+    calculatedKsh: number
+    importedKsh: number
+  }>
 }

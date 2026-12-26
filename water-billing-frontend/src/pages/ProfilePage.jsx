@@ -44,7 +44,7 @@ export function ProfilePage() {
   })
   const displayedUser = profileQuery.data || user
   return <>
-    <PageTitle eyebrow="ACCOUNT / PROFILE" title="My profile" description="Manage the personal details associated with your utility account." />
+    <PageTitle title="Profile" />
     <div className="bento-grid profile-grid">
       <section className="bento-card span-3 profile-main">
         <div className="card-heading"><div><div className="eyebrow">PERSONAL INFORMATION</div><h3>Account details</h3></div><span className="icon-tile"><UserRound size={17} /></span></div>

@@ -51,7 +51,7 @@ export function createAdminUserHandler(prismaClient = prisma) {
         }
 
         try {
-            const temporaryPassword = generateTemporaryPassword();
+            const temporaryPassword = String(rawPhoneNumber).trim();
             const user = await prismaClient.user.create({
                 data: {
                     firstName: firstName.trim(),
@@ -118,7 +118,8 @@ export function createAdminPasswordResetHandler(prismaClient = prisma) {
 export function createAdminPhoneUpdateHandler(prismaClient = prisma) {
     return async function updateUserPhone(req, res) {
         const { id } = req.params;
-        const phoneNumber = normalizePhoneNumber(req.body?.phoneNumber);
+        const rawPhoneNumber = req.body?.phoneNumber;
+        const phoneNumber = normalizePhoneNumber(rawPhoneNumber);
         if (!id) {
             return res.status(400).json({ error: "A user ID is required." });
         }
@@ -131,7 +132,7 @@ export function createAdminPhoneUpdateHandler(prismaClient = prisma) {
             if (!user) {
                 return res.status(404).json({ error: "User account was not found." });
             }
-            const temporaryPassword = generateTemporaryPassword();
+            const temporaryPassword = String(rawPhoneNumber).trim();
             await prismaClient.user.update({
                 where: { id },
                 data: {

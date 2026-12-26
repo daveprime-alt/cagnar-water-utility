@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { MoreHorizontal, Search } from 'lucide-react'
 import { api } from '../../services/api.js'
@@ -28,6 +29,7 @@ export function UserDirectorySearch({
   const [selectedLocation, setSelectedLocation] = useState('')
   const [showConsumerPicker, setShowConsumerPicker] = useState(true)
   const [openMenuId, setOpenMenuId] = useState(null)
+  const [menuPosition, setMenuPosition] = useState(null)
   const openMenuRef = useRef(null)
 
   useEffect(() => {
@@ -38,16 +40,30 @@ export function UserDirectorySearch({
   useEffect(() => {
     if (!openMenuId) return undefined
     const closeOnOutsideClick = (event) => {
-      if (!openMenuRef.current?.contains(event.target)) setOpenMenuId(null)
+      if (
+        !openMenuRef.current?.contains(event.target)
+        && !event.target.closest?.('.user-row-menu-trigger')
+      ) {
+        setOpenMenuId(null)
+        setMenuPosition(null)
+      }
+    }
+    const closeMenu = () => {
+      setOpenMenuId(null)
+      setMenuPosition(null)
     }
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setOpenMenuId(null)
+      if (event.key === 'Escape') closeMenu()
     }
     document.addEventListener('pointerdown', closeOnOutsideClick)
     document.addEventListener('keydown', closeOnEscape)
+    window.addEventListener('resize', closeMenu)
+    window.addEventListener('scroll', closeMenu, true)
     return () => {
       document.removeEventListener('pointerdown', closeOnOutsideClick)
       document.removeEventListener('keydown', closeOnEscape)
+      window.removeEventListener('resize', closeMenu)
+      window.removeEventListener('scroll', closeMenu, true)
     }
   }, [openMenuId])
 
@@ -91,6 +107,7 @@ export function UserDirectorySearch({
   const pageSize = locationFilter ? 20 : directoryQuery.data?.pageSize || 20
   const pageCount = locationFilter ? Math.ceil(filteredUsers.length / pageSize) : directoryQuery.data?.totalPages
   const users = locationFilter ? filteredUsers.slice((page - 1) * pageSize, page * pageSize) : filteredUsers
+  const menuUser = users.find((user) => user.id === openMenuId)
   const hasNextPage = locationFilter
     ? page < pageCount
     : Boolean(directoryQuery.data?.hasNextPage)
@@ -150,13 +167,13 @@ export function UserDirectorySearch({
               ? 'No consumers match these filters.'
               : search.trim() ? 'No users match this search.' : 'No users found.'}</div>
           ) : (
-            <div className="table-scroll directory-table">
+            <div className="table-scroll directory-table mobile-stack-table">
               <table>
                 <thead><tr><th>Name</th><th>Account</th><th>Phone</th><th>Role</th>{(onSelect || onResetPassword || onPhoneUpdate || onPhoneRemove || onDelete) && <th>Actions</th>}</tr></thead>
                 <tbody>
                   {users.map((user) => (
                     <tr key={user.id}>
-                      <td>
+                      <td data-label="Name">
                         {onSelect && locationFilter
                           ? <button type="button" className="directory-consumer-select" onClick={() => {
                             onSelect(user)
@@ -167,30 +184,35 @@ export function UserDirectorySearch({
                           : <b>{[user.firstName, user.middleName, user.lastName].filter(Boolean).join(' ') || 'Unnamed user'}</b>}
                         <small className="table-subtext">{user.location || user.id}</small>
                       </td>
-                      <td>{user.accountNumber || '—'}</td>
-                      <td>{user.phoneNumber || '—'}</td>
-                      <td><span className="role-chip">{roleNames[user.role] || user.role}</span></td>
-                      {(onSelect || onResetPassword || onPhoneUpdate || onPhoneRemove || onDelete) && <td>
+                      <td data-label="Account">{user.accountNumber || '—'}</td>
+                      <td data-label="Phone">{user.phoneNumber || '—'}</td>
+                      <td data-label="Role"><span className="role-chip">{roleNames[user.role] || user.role}</span></td>
+                      {(onSelect || onResetPassword || onPhoneUpdate || onPhoneRemove || onDelete) && <td data-label="Actions">
                         {locationFilter
                           ? <button className={`button button-small ${selectedId === user.id ? 'button-primary' : 'button-secondary'}`} onClick={() => onSelect?.(user)}>{selectedId === user.id ? 'Selected' : 'Select'}</button>
-                          : <div className="user-row-menu" ref={openMenuId === user.id ? openMenuRef : null}>
+                          : <div className="user-row-menu">
                             <button
                               type="button"
                               className="user-row-menu-trigger"
                               aria-label={`Actions for ${[user.firstName, user.lastName].filter(Boolean).join(' ') || 'user'}`}
                               aria-haspopup="menu"
                               aria-expanded={openMenuId === user.id}
-                              onClick={() => setOpenMenuId((current) => current === user.id ? null : user.id)}
+                              onClick={(event) => {
+                                if (openMenuId === user.id) {
+                                  setOpenMenuId(null)
+                                  setMenuPosition(null)
+                                  return
+                                }
+                                const rect = event.currentTarget.getBoundingClientRect()
+                                setMenuPosition({
+                                  top: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 220)),
+                                  right: Math.max(8, window.innerWidth - rect.right),
+                                })
+                                setOpenMenuId(user.id)
+                              }}
                             >
                               <MoreHorizontal size={20} />
                             </button>
-                            {openMenuId === user.id && <div className="user-row-menu-popover" role="menu">
-                              {onSelect && <button type="button" role="menuitem" onClick={() => { onSelect(user); setOpenMenuId(null) }}>{selectedId === user.id ? 'Selected' : 'Select user'}</button>}
-                              {onResetPassword && <button type="button" role="menuitem" onClick={() => { onResetPassword(user); setOpenMenuId(null) }}>Reset password</button>}
-                              {onPhoneUpdate && <button type="button" role="menuitem" onClick={() => { onPhoneUpdate(user); setOpenMenuId(null) }}>{user.phoneNumber ? 'Edit phone number' : 'Add phone number'}</button>}
-                              {onPhoneRemove && user.phoneNumber && <button type="button" role="menuitem" onClick={() => { onPhoneRemove(user); setOpenMenuId(null) }}>Remove phone number</button>}
-                              {onDelete && <button type="button" role="menuitem" className="user-row-menu-danger" onClick={() => { onDelete(user); setOpenMenuId(null) }}>Delete account</button>}
-                            </div>}
                           </div>}
                       </td>}
                     </tr>
@@ -199,6 +221,22 @@ export function UserDirectorySearch({
               </table>
             </div>
           )}
+
+      {menuUser && menuPosition && createPortal(
+        <div
+          className="user-row-menu-popover"
+          role="menu"
+          ref={openMenuRef}
+          style={{ top: menuPosition.top, right: menuPosition.right }}
+        >
+          {onSelect && <button type="button" role="menuitem" onClick={() => { onSelect(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>{selectedId === menuUser.id ? 'Selected' : 'Select user'}</button>}
+          {onResetPassword && <button type="button" role="menuitem" onClick={() => { onResetPassword(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>Reset password</button>}
+          {onPhoneUpdate && <button type="button" role="menuitem" onClick={() => { onPhoneUpdate(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>{menuUser.phoneNumber ? 'Edit phone number' : 'Add phone number'}</button>}
+          {onPhoneRemove && menuUser.phoneNumber && <button type="button" role="menuitem" onClick={() => { onPhoneRemove(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>Remove phone number</button>}
+          {onDelete && <button type="button" role="menuitem" className="user-row-menu-danger" onClick={() => { onDelete(menuUser); setOpenMenuId(null); setMenuPosition(null) }}>Delete account</button>}
+        </div>,
+        document.body,
+      )}
 
       {!activeQuery.error && users.length > 0 && (
         <div className="directory-pagination">
